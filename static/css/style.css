@@ -1,0 +1,727 @@
+/* =========================================================================
+   FITTAU – shared stylesheet
+   - All colors are CSS variables, one set per display mode (light / dark / eran).
+     Values match the color table in fittau-design-spec.md.
+   - Light and dark use cream, burgundy and pink. Purple appears only in
+     the logo, except in eran mode, which is purple on purpose.
+   - Logical properties only (margin-inline-start, not margin-right),
+     so switching to English (LTR) later flips the layout by itself.
+   ========================================================================= */
+
+/* ---------- Color themes ---------- */
+
+:root,
+[data-theme="light"] {
+    --bg: #F7EDE3;            /* warm cream page background */
+    --surface: #FFFFFF;       /* white cards, top bar */
+    --text: #2B1317;
+    --muted: #6B4F54;
+    --heading: #4A1B23;       /* burgundy headings */
+    --primary: #4A1B23;       /* burgundy buttons and links */
+    --on-primary: #FFFFFF;
+    --soft: #E9C6CE;          /* pink cards and tags */
+    --beige: #EAD8C2;         /* beige cards */
+    --border: #E3D2C3;
+    --band: #4A1B23;          /* full-width dark sections */
+    --on-band: #F7EDE3;
+    --on-band-muted: #E9C6CE;
+    --band-soft: #E9C6CE;     /* full-width pink sections */
+    --msg: #4A1B23;           /* toast background */
+    --on-msg: #FFFFFF;
+    color-scheme: light;
+}
+
+[data-theme="dark"] {
+    --bg: #151213;            /* neutral dark, not purple */
+    --surface: #221D1E;
+    --text: #F7EDE3;
+    --muted: #C2B3AD;
+    --heading: #F7EDE3;
+    --primary: #E9C6CE;       /* pink accent */
+    --on-primary: #2B1317;
+    --soft: #3A2B2F;
+    --beige: #322B26;
+    --border: #3F3536;
+    --band: #4A1B23;
+    --on-band: #F7EDE3;
+    --on-band-muted: #E9C6CE;
+    --band-soft: #2B2224;
+    --msg: #F7EDE3;
+    --on-msg: #2B1317;
+    color-scheme: dark;
+}
+
+[data-theme="eran"] {
+    --bg: #3D0A5C;            /* purple, everywhere, on purpose */
+    --surface: #5B1785;
+    --text: #FFFFFF;
+    --muted: #EAD3FA;
+    --heading: #F3DCFF;
+    --primary: #E2B3FF;
+    --on-primary: #2A0440;
+    --soft: #7B2CB0;
+    --beige: #6A1F9C;
+    --border: #9B55CC;
+    --band: #24033A;
+    --on-band: #FFFFFF;
+    --on-band-muted: #E2B3FF;
+    --band-soft: #7B2CB0;
+    --msg: #E2B3FF;
+    --on-msg: #2A0440;
+    color-scheme: dark;
+}
+
+/* ---------- Shared sizes ---------- */
+
+:root {
+    --radius-card: 28px;
+    --radius-tile: 36px;
+    --radius-pill: 999px;
+    --header-height: 76px;
+    --bottom-nav-height: 64px;
+    --container: 1200px;
+}
+
+/* ---------- Base ---------- */
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+html {
+    scroll-behavior: smooth;
+    /* Anchor links (#types, #prices...) stop below the sticky header. */
+    scroll-padding-top: calc(var(--header-height) + 8px);
+}
+
+body {
+    margin: 0;
+    font-family: "Heebo", system-ui, sans-serif;
+    font-size: 16px;
+    line-height: 1.6;
+    background: var(--bg);
+    color: var(--text);
+    transition: background-color 0.2s, color 0.2s;
+}
+
+h1, h2, h3 {
+    margin: 0 0 0.4em;
+    line-height: 1.1;
+    color: var(--heading);
+}
+
+h1 { font-size: clamp(44px, 7vw, 96px); font-weight: 800; letter-spacing: -0.02em; }
+h2 { font-size: clamp(30px, 4vw, 48px); font-weight: 800; letter-spacing: -0.01em; }
+h3 { font-size: 22px; font-weight: 700; }
+
+p { margin: 0 0 1em; }
+
+a { color: var(--primary); }
+
+img { max-width: 100%; display: block; }
+
+.muted { color: var(--muted); }
+
+.container {
+    width: 100%;
+    max-width: var(--container);
+    margin-inline: auto;
+    padding-inline: 32px;
+}
+
+.icon {
+    width: 22px;
+    height: 22px;
+    flex-shrink: 0;
+}
+
+/* Visible focus ring for keyboard users, in every mode. */
+:focus-visible {
+    outline: 3px solid var(--primary);
+    outline-offset: 3px;
+}
+
+.skip-link {
+    position: absolute;
+    inset-inline-start: 16px;
+    top: -60px;
+    padding: 8px 16px;
+    border-radius: var(--radius-pill);
+    background: var(--msg);
+    color: var(--on-msg);
+    z-index: 100;
+}
+
+.skip-link:focus { top: 12px; }
+
+/* ---------- Full-width section bands ----------
+   A band redefines the text variables, so everything inside it
+   (headings, muted text, buttons) adapts without extra classes. */
+
+.band-strong {
+    background: var(--band);
+    --text: var(--on-band);
+    --heading: var(--on-band);
+    --muted: var(--on-band-muted);
+    --primary: var(--on-band);
+    --on-primary: var(--band);
+    color: var(--text);
+}
+
+.band-soft { background: var(--band-soft); }
+
+/* ---------- Buttons ---------- */
+
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 48px;
+    padding: 10px 28px;
+    border-radius: var(--radius-pill);
+    border: 2px solid transparent;
+    font: inherit;
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+    transition: transform 0.15s, filter 0.15s;
+}
+
+.btn:hover { transform: translateY(-2px); filter: brightness(1.1); }
+
+.btn-primary {
+    background: var(--primary);
+    color: var(--on-primary);
+}
+
+.btn-large {
+    min-height: 60px;
+    padding-inline: 44px;
+    font-size: 18px;
+}
+
+.btn-block { width: 100%; }
+
+/* ---------- Header and top bar ---------- */
+
+.site-header {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+}
+
+.header-inner {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    min-height: var(--header-height);
+}
+
+.logo { display: inline-flex; }
+
+.logo img {
+    height: 46px;
+    width: auto;
+}
+
+/* The logo is purple on white: it always sits on a light background.
+   In light mode the white top bar is enough; elsewhere it gets a white plate. */
+.logo-plate,
+[data-theme="dark"] .site-header .logo,
+[data-theme="eran"] .site-header .logo {
+    background: #FFFFFF;
+    border-radius: 14px;
+    padding: 4px 12px;
+}
+
+.top-nav {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex: 1;
+}
+
+.top-nav-link {
+    display: inline-flex;
+    align-items: center;
+    padding: 8px 16px;
+    border-radius: var(--radius-pill);
+    color: var(--text);
+    font-weight: 500;
+    text-decoration: none;
+}
+
+/* Icons appear only in the phone bottom bar. */
+.top-nav-link .icon { display: none; }
+
+.top-nav-link:hover { background: var(--soft); }
+
+/* Login and register are pushed to the far (end) side of the bar. */
+.top-nav-link.nav-login { margin-inline-start: auto; font-weight: 700; }
+
+.top-nav-link.nav-cta {
+    background: var(--primary);
+    color: var(--on-primary);
+    font-weight: 700;
+    padding-inline: 24px;
+}
+
+.top-nav-link.nav-cta:hover { filter: brightness(1.1); }
+
+.theme-form { margin: 0; }
+
+.theme-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.theme-toggle:hover { background: var(--soft); }
+
+.theme-toggle .icon { width: 18px; height: 18px; }
+
+/* ---------- Phone bottom bar (hidden on desktop) ---------- */
+
+.bottom-nav { display: none; }
+
+/* ---------- Kicker (small label above a section title) ---------- */
+
+.kicker {
+    display: inline-block;
+    margin-bottom: 16px;
+    padding: 4px 14px;
+    border: 1.5px solid currentColor;
+    border-radius: var(--radius-pill);
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--heading);
+}
+
+/* ---------- Hero ---------- */
+
+.hero { padding-block: 72px 96px; }
+
+.hero-inner {
+    display: grid;
+    grid-template-columns: 1fr 1.15fr; /* wide enough for 3 short names in the first row */
+    gap: 40px;
+    align-items: center;
+}
+
+.hero-title { margin-bottom: 24px; }
+
+.hero-subtitle {
+    font-size: 20px;
+    color: var(--muted);
+    max-width: 48ch;
+    margin-bottom: 36px;
+}
+
+/* Special workout types as outlined pills: transparent, thick outline in the heading
+   color, width follows the name, centered rows that wrap (3, 2, 1, 1 on desktop).
+   They fill on hover and keyboard focus. */
+.hero-types {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+}
+
+.hero-type-pill {
+    max-width: 100%;
+    padding: 4px 22px 8px;
+    border: 4px solid var(--heading);
+    border-radius: 36px;
+    color: var(--heading);
+    font-size: 42px;
+    font-weight: 800;
+    line-height: 1.2;
+    text-align: center;
+    text-decoration: none;
+    overflow-wrap: break-word; /* a long name wraps inside the pill instead of being cut */
+    transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+/* Hover only on devices that really hover, so a tap does not leave a pill stuck filled. */
+@media (hover: hover) {
+    .hero-type-pill:hover {
+        background: var(--heading);
+        color: var(--bg);
+    }
+}
+
+.hero-type-pill:focus-visible {
+    background: var(--heading);
+    color: var(--bg);
+}
+
+/* ---------- Sections ---------- */
+
+.section { padding-block: 96px; }
+
+.section-head { max-width: 720px; margin-bottom: 48px; }
+
+.section-head-center {
+    margin-inline: auto;
+    text-align: center;
+}
+
+.section-intro {
+    color: var(--muted);
+    font-size: 19px;
+    margin-bottom: 0;
+}
+
+.band-soft .section-intro { color: var(--text); }
+
+.grid { display: grid; gap: 24px; }
+.grid-3 { grid-template-columns: repeat(3, 1fr); }
+.grid-types {
+    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+    row-gap: 40px; /* room for the tabs on top of the cards */
+}
+
+/* ---------- About features (inside the burgundy band) ---------- */
+
+.feature {
+    padding: 32px;
+    border: 1.5px solid var(--on-band-muted);
+    border-radius: var(--radius-card);
+}
+
+.feature p:last-child { margin-bottom: 0; }
+
+.icon-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    height: 56px;
+    margin-bottom: 20px;
+    border-radius: var(--radius-pill);
+    background: var(--on-band);
+    color: var(--band);
+}
+
+.icon-badge .icon { width: 28px; height: 28px; }
+
+/* ---------- Special workout type cards ---------- */
+
+.type-card {
+    position: relative;
+    padding: 44px 28px 28px;
+    border-radius: var(--radius-card);
+    background: var(--surface);
+    transition: transform 0.2s;
+}
+
+/* Cards cycle through pink, beige and white. */
+.type-card:nth-child(3n + 1) { background: var(--soft); }
+.type-card:nth-child(3n + 2) { background: var(--beige); }
+
+.type-card:hover { transform: translateY(-4px); }
+
+/* Brief highlight when a hero pill links to this card (#type-N in the address).
+   CSS :target only: a ring in the heading color that fades out. */
+.type-card:target {
+    animation: card-highlight 2s ease-out;
+}
+
+@keyframes card-highlight {
+    0%, 40% { box-shadow: 0 0 0 4px var(--heading); }
+    100%    { box-shadow: 0 0 0 4px transparent; }
+}
+
+/* Small tab sticking out of the top of the card, showing the difficulty. */
+.type-tab {
+    position: absolute;
+    top: -14px;
+    inset-inline-start: 24px;
+    padding: 4px 16px;
+    border-radius: var(--radius-pill);
+    background: var(--primary);
+    color: var(--on-primary);
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.type-card h3 { font-size: 28px; margin-bottom: 12px; }
+
+.dots { display: inline-flex; gap: 5px; margin-bottom: 16px; }
+
+.dot {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    border: 1.5px solid var(--heading);
+}
+
+.dot.on { background: var(--heading); }
+
+.meta {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+    font-weight: 500;
+}
+
+/* ---------- Subscription plans ---------- */
+
+.plans {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 24px;
+    max-width: 880px;
+    margin-inline: auto;
+    align-items: stretch;
+}
+
+.plan-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    padding: 40px;
+    border-radius: var(--radius-tile);
+    background: var(--surface);
+    color: var(--text);
+}
+
+/* The annual plan uses the burgundy band colors to stand out. */
+.plan-featured {
+    background: var(--band);
+    --text: var(--on-band);
+    --heading: var(--on-band);
+    --muted: var(--on-band-muted);
+    --primary: var(--on-band);
+    --on-primary: var(--band);
+    transform: scale(1.03);
+}
+
+.plan-tag {
+    align-self: flex-start;
+    margin-bottom: 16px;
+    padding: 4px 16px;
+    border-radius: var(--radius-pill);
+    background: var(--on-band);
+    color: var(--band);
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.plan-price {
+    font-size: 64px;
+    font-weight: 800;
+    line-height: 1;
+    margin-bottom: 8px;
+    color: var(--heading);
+}
+
+.plan-duration { margin-bottom: 8px; }
+
+.plan-saving { font-weight: 700; margin-bottom: 0; }
+
+.included-title {
+    font-weight: 700;
+    margin-top: 24px;
+    margin-bottom: 8px;
+}
+
+.check-list {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 32px;
+    flex-grow: 1;
+}
+
+.check-list li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-block: 5px;
+}
+
+.check-list .icon { color: var(--heading); width: 20px; height: 20px; }
+
+/* ---------- FAQ ---------- */
+
+.faq-layout {
+    display: grid;
+    grid-template-columns: 1fr 1.6fr;
+    gap: 56px;
+    align-items: start;
+}
+
+.faq-list { display: grid; gap: 12px; }
+
+.faq-item {
+    background: var(--surface);
+    border-radius: 24px;
+}
+
+.faq-item summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 22px 28px;
+    font-weight: 700;
+    font-size: 18px;
+    cursor: pointer;
+    list-style: none;
+}
+
+.faq-item summary::-webkit-details-marker { display: none; }
+
+.faq-chevron {
+    color: var(--heading);
+    transition: transform 0.2s;
+}
+
+.faq-item[open] .faq-chevron { transform: rotate(180deg); }
+
+.faq-item p {
+    margin: 0;
+    padding: 0 28px 24px;
+    color: var(--muted);
+}
+
+/* ---------- Footer (burgundy band) ---------- */
+
+.site-footer { padding-block: 56px; }
+
+.footer-inner {
+    display: grid;
+    grid-template-columns: 1.5fr 1fr auto;
+    gap: 32px;
+    align-items: end;
+}
+
+.footer-brand .logo { margin-bottom: 16px; }
+
+.footer-brand .logo img { height: 40px; }
+
+.footer-inner p { margin: 0; }
+
+.footer-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+}
+
+.footer-links a {
+    color: var(--on-band);
+    font-weight: 500;
+    text-decoration: none;
+}
+
+.footer-links a:hover { text-decoration: underline; }
+
+/* ---------- Tablet ---------- */
+
+@media (max-width: 960px) {
+    .hero-inner,
+    .faq-layout { grid-template-columns: 1fr; }
+    .faq-layout { gap: 0; }
+    .grid-3 { grid-template-columns: 1fr; }
+    .footer-inner { grid-template-columns: 1fr; align-items: start; }
+    .top-nav-link { padding-inline: 10px; }
+}
+
+/* ---------- Phone: top bar items move to a bottom bar ---------- */
+
+@media (max-width: 768px) {
+    h1 { font-size: 44px; }
+    h2 { font-size: 30px; }
+
+    .top-nav { display: none; }
+
+    .theme-form { margin-inline-start: auto; }
+
+    .logo img { height: 38px; }
+
+    body { padding-bottom: var(--bottom-nav-height); }
+
+    .bottom-nav {
+        position: fixed;
+        inset-inline: 0;
+        bottom: 0;
+        z-index: 50;
+        display: flex;
+        height: var(--bottom-nav-height);
+        background: var(--surface);
+        border-top: 1px solid var(--border);
+    }
+
+    .bottom-nav-link {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        color: var(--muted);
+        font-size: 12px;
+        text-decoration: none;
+        text-align: center;
+        line-height: 1.2;
+    }
+
+    .bottom-nav-link.nav-cta { color: var(--heading); font-weight: 700; }
+
+    .container { padding-inline: 20px; }
+
+    .hero { padding-block: 40px 56px; }
+    .hero-subtitle { font-size: 17px; }
+    .btn-large { width: 100%; }
+    .hero-type-pill {
+        font-size: 24px;
+        padding: 2px 16px 6px;
+        border-width: 3px;
+        border-radius: 28px;
+    }
+
+    .section { padding-block: 64px; }
+    .section-head { margin-bottom: 36px; }
+    .section-intro { font-size: 17px; }
+
+    .plans { grid-template-columns: 1fr; }
+    .plan-featured { transform: none; }
+    .plan-card { padding: 28px; }
+    .plan-price { font-size: 48px; }
+
+    .faq-item summary { padding: 18px 20px; font-size: 16px; }
+    .faq-item p { padding: 0 20px 20px; }
+}
+
+/* ---------- Users who asked for less motion ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+
+    *,
+    *::before,
+    *::after {
+        transition: none !important;
+        animation: none !important;
+    }
+
+    .btn:hover,
+    .type-card:hover { transform: none; }
+
+    /* No fading animation: keep a steady ring on the linked card instead. */
+    .type-card:target { box-shadow: 0 0 0 4px var(--heading); }
+}

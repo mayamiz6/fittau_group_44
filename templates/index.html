@@ -1,0 +1,139 @@
+{#
+  Marketing page, top to bottom (as in the spec):
+  hero, about the studio, special workout types, plan prices, FAQ.
+  Full-width sections alternate: cream (page background), burgundy (band-strong), pink (band-soft).
+  Workout types and prices come from main.py (later: from the database).
+#}
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+
+{% block content %}
+
+{# ---------- Hero (cream): very big heading, one clear button, workout type pills ---------- #}
+<section class="hero">
+    <div class="container hero-inner">
+        <div class="hero-text">
+            <p class="kicker">{{ t.hero.kicker }}</p>
+            <h1 class="hero-title">{{ t.hero.title }}</h1>
+            <p class="hero-subtitle">{{ t.hero.subtitle }}</p>
+            <a class="btn btn-primary btn-large" href="#">{{ t.hero.cta }}</a>{# TODO: register page #}
+        </div>
+
+        {# Special workout types as outlined pills. Each links to its card below;
+           the card is highlighted with CSS :target (no JavaScript). #}
+        <nav class="hero-types" aria-label="{{ t.hero.types_label }}">
+            {% for type in hero_types %}
+            <a class="hero-type-pill" href="#type-{{ type.special_workout_type_number }}">{{ type.workout_name }}</a>
+            {% endfor %}
+        </nav>
+    </div>
+</section>
+
+{# ---------- About the studio (burgundy band) ---------- #}
+<section class="section band-strong" id="about">
+    <div class="container">
+        <div class="section-head">
+            <p class="kicker">{{ t.about.kicker }}</p>
+            <h2>{{ t.about.title }}</h2>
+            <p class="section-intro">{{ t.about.body }}</p>
+        </div>
+        <div class="grid grid-3">
+            {% for feature in t.about.features %}
+            <article class="feature">
+                <span class="icon-badge">{{ icon(feature.icon) }}</span>
+                <h3>{{ feature.title }}</h3>
+                <p class="muted">{{ feature.text }}</p>
+            </article>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+
+{# ---------- Special workout types (cream): cards with a difficulty tab on top ---------- #}
+<section class="section" id="types">
+    <div class="container">
+        <div class="section-head">
+            <p class="kicker">{{ t.types.kicker }}</p>
+            <h2>{{ t.types.title }}</h2>
+            <p class="section-intro">{{ t.types.intro }}</p>
+        </div>
+        <div class="grid grid-types">
+            {% for type in workout_types %}
+            <article class="type-card" id="type-{{ type.special_workout_type_number }}">
+                <span class="type-tab">{{ t.types.difficulty.format(level=type.difficulty_level) }}</span>
+                <h3>{{ type.workout_name }}</h3>
+                {# Difficulty dots repeat the tab visually, so they are hidden from screen readers. #}
+                <span class="dots" aria-hidden="true">
+                    {% for i in range(1, 6) %}<span class="dot{% if i <= type.difficulty_level %} on{% endif %}"></span>{% endfor %}
+                </span>
+                <p class="meta">{{ icon("users") }}<span>{{ t.types.max_participants.format(count=type.max_participants) }}</span></p>
+            </article>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+
+{# ---------- Subscription plans (pink band): side by side, annual highlighted ---------- #}
+<section class="section band-soft" id="prices">
+    <div class="container">
+        <div class="section-head section-head-center">
+            <p class="kicker">{{ t.prices.kicker }}</p>
+            <h2>{{ t.prices.title }}</h2>
+            <p class="section-intro">{{ t.prices.intro }}</p>
+        </div>
+        <div class="plans">
+            {% for plan in plans %}
+            {% set featured = plan.duration_months > 1 %}
+            <article class="plan-card{% if featured %} plan-featured{% endif %}">
+                {% if featured %}<span class="plan-tag">{{ t.prices.featured_tag }}</span>{% endif %}
+                <h3>{{ t.prices.plan_names[plan.plan_type] }}</h3>
+                <p class="plan-price">{{ plan.price | price }}</p>
+                <p class="muted plan-duration">
+                    {% if plan.duration_months == 1 %}
+                        {{ t.prices.duration_one }}
+                    {% else %}
+                        {{ t.prices.duration_many.format(months=plan.duration_months) }}
+                        · {{ t.prices.per_month.format(amount=(plan.price / plan.duration_months) | price) }}
+                    {% endif %}
+                </p>
+                {% if featured and annual_saving %}
+                <p class="plan-saving">{{ t.prices.saving.format(amount=annual_saving | price) }}</p>
+                {% endif %}
+
+                <p class="included-title">{{ t.prices.included_title }}</p>
+                <ul class="check-list">
+                    {% for line in t.prices.included %}
+                    <li>{{ icon("check") }}<span>{{ line }}</span></li>
+                    {% endfor %}
+                </ul>
+
+                <a class="btn btn-primary btn-block" href="#">{{ t.prices.cta }}</a>{# TODO: register page #}
+            </article>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+
+{# ---------- FAQ (cream): title on one side, questions on the other ---------- #}
+<section class="section" id="faq">
+    <div class="container faq-layout">
+        <div class="section-head">
+            <p class="kicker">{{ t.faq.kicker }}</p>
+            <h2>{{ t.faq.title }}</h2>
+            <p class="section-intro">{{ t.faq.intro }}</p>
+        </div>
+        <div class="faq-list">
+            {% for item in t.faq.questions %}
+            <details class="faq-item">
+                <summary>
+                    <span>{{ item.q }}</span>
+                    {{ icon("chevron", "icon faq-chevron") }}
+                </summary>
+                <p>{{ item.a }}</p>
+            </details>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+
+{% endblock %}
