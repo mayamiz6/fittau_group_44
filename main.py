@@ -1,15 +1,15 @@
 """FITTAU website: Flask entry point.
 
-This step contains only the design foundation and the marketing page.
-Registration, login and the MySQL connection come in later steps.
+The marketing page reads workout types and plan prices from MySQL (see db.py).
+Registration and login come in later steps.
 """
 
 from datetime import date
-
 from urllib.parse import urlparse
 
 from flask import Flask, redirect, render_template, request, url_for
 
+import db
 from texts.he import TEXTS
 
 app = Flask(__name__)
@@ -22,27 +22,11 @@ THEME_COOKIE_MAX_AGE = 60 * 60 * 24 * 365  # one year, in seconds
 
 
 # ---------------------------------------------------------------------------
-# Data access
-# For now these return sample data that matches FITTAU_seed_data.sql.
-# Later each function will run a MySQL query and return the same shape,
-# so the templates will not need to change.
+# Hero helpers
 # ---------------------------------------------------------------------------
 
-def get_special_workout_types():
-    """Special workout types (table special_workout_type)."""
-    return [
-        {"special_workout_type_number": 1, "workout_name": "פילאטיס", "difficulty_level": 2, "max_participants": 12, "price": 45},
-        {"special_workout_type_number": 2, "workout_name": "יוגה", "difficulty_level": 2, "max_participants": 15, "price": 40},
-        {"special_workout_type_number": 3, "workout_name": "קרוספיט", "difficulty_level": 4, "max_participants": 14, "price": 55},
-        {"special_workout_type_number": 4, "workout_name": "אגרוף", "difficulty_level": 4, "max_participants": 10, "price": 50},
-        {"special_workout_type_number": 5, "workout_name": "אינטרוולים עצימים", "difficulty_level": 5, "max_participants": 16, "price": 50},
-        {"special_workout_type_number": 6, "workout_name": "אימון רצועות", "difficulty_level": 3, "max_participants": 8, "price": 60},
-        {"special_workout_type_number": 7, "workout_name": "מתיחות וגמישות", "difficulty_level": 1, "max_participants": 20, "price": 30},
-    ]
-
-
 # Display order of the workout pills in the hero. It only sorts the names that come
-# from get_special_workout_types(); a type that is not listed here (for example one an
+# from db.get_special_workout_types(); a type that is not listed here (for example one an
 # admin adds later) still appears, at the end.
 HERO_TYPE_ORDER = ["פילאטיס", "יוגה", "קרוספיט", "אגרוף",
                    "אימון רצועות", "אינטרוולים עצימים", "מתיחות וגמישות"]
@@ -54,14 +38,6 @@ def order_for_hero(workout_types):
         name = workout_type["workout_name"]
         return HERO_TYPE_ORDER.index(name) if name in HERO_TYPE_ORDER else len(HERO_TYPE_ORDER)
     return sorted(workout_types, key=position)
-
-
-def get_subscription_plans():
-    """Subscription plans with their current price and length in months."""
-    return [
-        {"plan_type": "MONTHLY", "duration_months": 1, "price": 250},
-        {"plan_type": "ANNUAL", "duration_months": 12, "price": 2400},
-    ]
 
 
 # ---------------------------------------------------------------------------
@@ -114,19 +90,28 @@ def format_price(amount):
 
 @app.route("/")
 def home():
-    """Marketing page: hero, about, special workout types, plan prices, FAQ."""
-    plans = get_subscription_plans()
+    """Marketing page: hero, about, special workout types, plan prices, FAQ.
+
+    If MySQL is unavailable, the page still loads: the data sections show a short
+    Hebrew message (db_error=True) and the technical error goes to the server log only.
+    """
+    try:
+        workout_types = db.get_special_workout_types()
+        plans = db.get_subscription_plans()
+    except db.DatabaseUnavailable as error:
+        app.logger.error("Database unavailable on the home page: %s", error)
+        return render_template("index.html", db_error=True,
+                               workout_types=[], hero_types=[], plans=[], annual_saving=None)
 
     # How much the annual plan saves compared with paying monthly for a year.
-    prices = {plan["plan_type"]: plan["price"] for plan in plans}
+    prices = {plan["subscription_type"]: plan["price"] for plan in plans}
     annual_saving = None
     if "MONTHLY" in prices and "ANNUAL" in prices:
         annual_saving = prices["MONTHLY"] * 12 - prices["ANNUAL"]
 
-    workout_types = get_special_workout_types()
-
     return render_template(
         "index.html",
+        db_error=False,
         workout_types=workout_types,
         hero_types=order_for_hero(workout_types),
         plans=plans,

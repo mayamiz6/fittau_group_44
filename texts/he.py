@@ -18,6 +18,12 @@ TEXTS = {
     # Price display, e.g. "2,400 ₪". {amount} is filled in by the price filter.
     "price_format": "{amount} ₪",
 
+    # Shown in place of data sections when the database cannot be reached.
+    "db_unavailable": {
+        "title": "המידע לא נטען כרגע",
+        "text": "לא הצלחנו לטעון את סוגי האימונים והמחירים. כדאי לנסות שוב בעוד כמה דקות.",
+    },
+
     # Guest navigation (top bar on desktop, bottom bar on phones).
     "nav": {
         "label": "ניווט ראשי",

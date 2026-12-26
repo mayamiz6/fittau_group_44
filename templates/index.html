@@ -7,6 +7,14 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
 
+{# Friendly message shown in place of a data section when the database is unavailable. #}
+{% macro db_notice() %}
+<div class="notice" role="status">
+    <p class="notice-title">{{ t.db_unavailable.title }}</p>
+    <p class="muted">{{ t.db_unavailable.text }}</p>
+</div>
+{% endmacro %}
+
 {% block content %}
 
 {# ---------- Hero (cream): very big heading, one clear button, workout type pills ---------- #}
@@ -21,11 +29,13 @@
 
         {# Special workout types as outlined pills. Each links to its card below;
            the card is highlighted with CSS :target (no JavaScript). #}
+        {% if hero_types %}
         <nav class="hero-types" aria-label="{{ t.hero.types_label }}">
             {% for type in hero_types %}
             <a class="hero-type-pill" href="#type-{{ type.special_workout_type_number }}">{{ type.workout_name }}</a>
             {% endfor %}
         </nav>
+        {% endif %}
     </div>
 </section>
 
@@ -57,6 +67,9 @@
             <h2>{{ t.types.title }}</h2>
             <p class="section-intro">{{ t.types.intro }}</p>
         </div>
+        {% if db_error %}
+            {{ db_notice() }}
+        {% else %}
         <div class="grid grid-types">
             {% for type in workout_types %}
             <article class="type-card" id="type-{{ type.special_workout_type_number }}">
@@ -70,6 +83,7 @@
             </article>
             {% endfor %}
         </div>
+        {% endif %}
     </div>
 </section>
 
@@ -81,12 +95,15 @@
             <h2>{{ t.prices.title }}</h2>
             <p class="section-intro">{{ t.prices.intro }}</p>
         </div>
+        {% if db_error %}
+            {{ db_notice() }}
+        {% else %}
         <div class="plans">
             {% for plan in plans %}
             {% set featured = plan.duration_months > 1 %}
             <article class="plan-card{% if featured %} plan-featured{% endif %}">
                 {% if featured %}<span class="plan-tag">{{ t.prices.featured_tag }}</span>{% endif %}
-                <h3>{{ t.prices.plan_names[plan.plan_type] }}</h3>
+                <h3>{{ t.prices.plan_names.get(plan.subscription_type, plan.subscription_type) }}</h3>
                 <p class="plan-price">{{ plan.price | price }}</p>
                 <p class="muted plan-duration">
                     {% if plan.duration_months == 1 %}
@@ -111,6 +128,7 @@
             </article>
             {% endfor %}
         </div>
+        {% endif %}
     </div>
 </section>
 
