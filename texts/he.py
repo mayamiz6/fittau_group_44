@@ -4,7 +4,7 @@ Every string a user sees lives here, so an English file (en.py) with the
 same keys can be added later without touching the templates.
 Workout and people names are data, not interface text, so they are not here.
 
-Note: avoid keys named "items", "keys", "values", "get" or "update":
+Note: avoid keys named "items", "keys", "values", "get", "update", "clear", "copy" or "pop":
 in Jinja, t.faq.items would return the dict method instead of the value.
 """
 
@@ -35,12 +35,19 @@ TEXTS = {
         # Shown instead of login and register after logging in.
         "greeting": "שלום, {name}",
         "logout": "יציאה",
+        # Trainee area (top bar on desktop, bottom bar on phones).
+        "personal": "בית",
+        "schedule": "לוח אימונים",
+        "my_registrations": "ההרשמות שלי",
+        "subscription": "מנוי",
     },
 
-    # Display mode switcher.
+    # Sunday first.
+    "weekdays": ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"],
+
+    # Display mode control in the top bar.
     "theme": {
-        "button_label": "החלפת מצב תצוגה",
-        "current": "מצב תצוגה",
+        "label": "תצוגה",
         "light": "בהיר",
         "dark": "כהה",
         "eran": "ערן",
@@ -236,11 +243,241 @@ TEXTS = {
         "plans_title": "בינתיים, כדאי להכיר את המסלולים",
     },
 
-    # Placeholder until the real personal page is built.
+    # Words that describe a workout, used on several pages.
+    "workout": {
+        "regular_name": "אימון רגיל",
+        "special_tag": "מיוחד",
+        "registered_tag": "יש הרשמה",
+        "difficulty": "קושי {level} מתוך 5",
+        "trainer": "עם {name}",
+        "today": "היום ב-{time}",
+        "tomorrow": "מחר ב-{time}",
+        "on_day": "ביום {weekday}, {date}, ב-{time}",
+        "date_line": "יום {weekday}, {date}",
+        "until": "עד {time}",
+        "places_left": "נותרו {count} מקומות",
+        "place_left": "נותר מקום אחד",
+        "no_places": "לא נותרו מקומות",
+        "registered_count": "{count} מתוך {capacity} נרשמו",
+        "register": "הרשמה",
+        "register_paid": "הרשמה, {price}",
+        "register_label": "הרשמה: {name}, {when}",
+        "cancel": "ביטול הרשמה",
+        "cancel_label": "ביטול הרשמה: {name}, {when}",
+        "cost_regular": "כלול במנוי",
+        "cost_free": "ללא תשלום",
+        "cost_free_count": "ללא תשלום, {number} מתוך {total} החודש",
+        "cost_paid": "שולמו {price}",
+        "no_refund": "ללא החזר",
+        "canceled": "ההרשמה בוטלה, ואי אפשר להירשם שוב לאימון הזה",
+        "full": "האימון מלא",
+        "week_full": "נוצלו 3 מתוך 3 לשבוע הזה. מיוחדים ושבועות אחרים פתוחים",
+    },
+
+    # Quota meters.
+    "quota": {
+        "title": "המכסות שלי",
+        "regular": "אימונים רגילים בשבוע",
+        "special": "מיוחדים ללא תשלום בחודש",
+        "left_none": "לא נותרו",
+        "left_one": "נותר 1",
+        "left_many": "נותרו {count}",
+        "used_one": "נוצל 1 מתוך {total}. מתאפס ב-{date}",
+        "used_many": "נוצלו {count} מתוך {total}. מתאפס ב-{date}",
+    },
+
     "personal": {
         "page_title": "האזור האישי | FITTAU",
-        "title": "שלום, {name}",
-        "text": "החשבון אושר. רכישת מנוי והרשמה לאימונים יופיעו כאן בקרוב.",
+        # By hour: from (included) to (not included). The last one is the night.
+        "greetings": [
+            {"from": 5, "to": 12, "title": "בוקר טוב, {name}.",
+             "text": "הקפה יכול לחכות, השרירים פחות."},
+            {"from": 12, "to": 17, "title": "צהריים טובים, {name}.",
+             "text": "יש מי שנחים אחרי האוכל, ויש לוח אימונים."},
+            {"from": 17, "to": 22, "title": "ערב טוב, {name}.",
+             "text": "הספה תישאר במקום גם אחרי האימון."},
+            {"from": 22, "to": 5, "title": "לילה טוב, {name}.",
+             "text": "גם שינה נחשבת אימון, בערך."},
+        ],
+        "notice_ending": "המנוי מסתיים ב-{date}. אפשר להאריך כבר עכשיו, ברצף.",
+        "notice_no_subscription": "אין מנוי בתוקף. אחרי הרכישה לוח האימונים ייפתח.",
+        "notice_no_health": "חסרה הצהרת בריאות. אחרי החתימה לוח האימונים ייפתח.",
+        "next_title": "האימון הבא",
+        "next_line": "{name}, {when}",
+        "next_empty": "עוד אין אימון ביומן",
+        "next_empty_text": "אפשר לבחור אימון מהלוח ולשמור מקום.",
+        "to_schedule": "ללוח האימונים",
+        "all_registrations": "כל ההרשמות שלי",
+        "upcoming_title": "האימונים הקרובים שלי",
+        "upcoming_empty": "אפס הרשמות. הלוח מלא באימונים, והיומן מלא בתירוצים.",
+        "more_title": "הרשמה לאימון נוסף",
+        "more_empty": "אין כרגע אימון שפתוח להרשמה בשבועיים הקרובים.",
+    },
+
+    "health": {
+        "page_title": "הצהרת בריאות | FITTAU",
+        "title_lines": ["הצהרת", "בריאות."],
+        "text": "המנוי נכנס לתוקף רק אחרי החתימה. חותמים פעם אחת, ואי אפשר לבטל את החתימה.",
+        "submit": "חתימה על ההצהרה",
+        "back": "חזרה לאזור האישי",
+        "required": "יש לסמן את התיבה כדי לחתום",
+    },
+
+    "subscription": {
+        "page_title": "מנוי | FITTAU",
+        "title": "המנוי שלי",
+        "status": {
+            "valid": "בתוקף",
+            "no_subscription": "לא בתוקף",
+            "no_health": "חסרה הצהרת בריאות",
+        },
+        "never": "עוד לא נרכש מנוי",
+        "ends": "מסתיים ב-{date}",
+        "ended": "הסתיים ב-{date}",
+        "end_date": "תאריך סיום",
+        "health": "הצהרת בריאות",
+        "health_signed": "חתומה",
+        "health_missing": "לא חתומה",
+        "sign": "חתימה על ההצהרה",
+        "days_left": "ימים שנותרו",
+        "extend": "הארכת מנוי",
+        "buy": "רכישת מנוי",
+        "from": "התחלה",
+        "to": "סיום",
+        "choose": {"MONTHLY": "בחירה במנוי חודשי", "ANNUAL": "בחירה במנוי שנתי"},
+        "choose_other": "בחירה במסלול",
+        "saving": "חיסכון של {amount}",
+        "history": "היסטוריית רכישות",
+        "history_empty": "עוד לא נרכש כאן מנוי. הכושר לא יגיע לבד.",
+        "plan": "מסלול",
+        "purchase_date": "תאריך רכישה",
+        "paid": "סכום ששולם",
+    },
+
+    "buy": {
+        "page_title": "רכישת מנוי | FITTAU",
+        "title_lines": ["עוד רגע", "יש מנוי."],
+        "text": "כדאי לבדוק את התאריכים והמחיר לפני האישור.",
+        "price": "לתשלום",
+        "no_health": "חסרה הצהרת בריאות. המנוי לא ייכנס לתוקף עד לחתימה עליה.",
+        "submit": "אישור תשלום של {price}",
+        "back": "חזרה למנוי",
+    },
+
+    "locked": {
+        "page_title": "לוח אימונים | FITTAU",
+        "no_subscription": {
+            "title": "הלוח מחכה למנוי.",
+            "text": "עם מנוי בתוקף אפשר לראות את האימונים, להירשם ולבטל.",
+            "button": "רכישת מנוי",
+        },
+        "no_health": {
+            "title": "חסרה הצהרת בריאות.",
+            "text": "המנוי כבר נרכש. אחרי החתימה הלוח ייפתח.",
+            "button": "חתימה על ההצהרה",
+        },
+        "included_title": "מה כלול במנוי",
+        "regular": "אימונים רגילים בשבוע",
+        "special": "אימונים מיוחדים בחודש, ללא תשלום",
+        "days": "ימים קדימה להרשמה",
+    },
+
+    "schedule": {
+        "page_title": "לוח אימונים | FITTAU",
+        "title": "לוח אימונים",
+        "previous_week": "לשבוע הקודם",
+        "next_week": "לשבוע הבא",
+        "days_label": "בחירת יום",
+        "has_registration": "יש הרשמה ביום הזה",
+        "kinds_label": "סוג האימון",
+        "kinds": {"": "הכל", "REGULAR": "רגילים", "SPECIAL": "מיוחדים"},
+        "type": "אימון מיוחד",
+        "trainer": "מאמנים",
+        "difficulty": "קושי",
+        "hours": "שעות",
+        "all": "הכל",
+        "hours_options": {
+            "morning": "בוקר, לפני 12:00",
+            "noon": "צהריים, 12:00 עד 16:59",
+            "evening": "ערב, מ-17:00",
+        },
+        "free": "רק עם מקום פנוי",
+        "submit": "סינון",
+        "clear_filters": "ניקוי סינונים",
+        "empty_day": "אין אימונים ביום הזה. תירוץ רשמי, לשם שינוי.",
+        "empty_filters": "אין אימון כזה. אולי כדאי להוריד קצת דרישות, או לפחות סינון אחד.",
+    },
+
+    "register_workout": {
+        "page_title": "אישור הרשמה | FITTAU",
+        "title_lines": ["עוד רגע", "נרשמים."],
+        "text": "כדאי לבדוק את הפרטים לפני האישור.",
+        "date": "תאריך ושעה",
+        "trainer": "אימון עם",
+        "difficulty": "קושי",
+        "places": "מקומות",
+        "cost": "עלות",
+        "warning": "אחרי ביטול אי אפשר לחזור. אפשר לבטל עד תחילת האימון, "
+                   "אבל אי אפשר יהיה להירשם שוב לאותו אימון.",
+        "after_subscription": "האימון חל אחרי סיום המנוי. ההרשמה אפשרית, וכדאי להאריך בזמן.",
+        "paid_reason": "שתי ההרשמות ללא תשלום בחודש הזה כבר נוצלו.",
+        "no_refund": "בביטול ההרשמה אין החזר כספי.",
+        "submit_free": "אישור ההרשמה",
+        "submit_paid": "אישור תשלום של {price} והרשמה",
+        "back": "חזרה ללוח",
+    },
+
+    "cancel_workout": {
+        "page_title": "ביטול הרשמה | FITTAU",
+        "title_lines": ["לבטל את", "ההרשמה?"],
+        "text": "ההרשמה עדיין שמורה. היא תבוטל רק אחרי האישור.",
+        "warning": "אחרי הביטול אי אפשר להירשם שוב לאימון הזה.",
+        "paid_warning": "{price} ששולמו לא יוחזרו.",
+        "submit": "ביטול הרשמה",
+        "submit_paid": "ביטול ללא החזר",
+        "back": "השארת ההרשמה",
+    },
+
+    "my_registrations": {
+        "page_title": "ההרשמות שלי | FITTAU",
+        "title": "ההרשמות שלי",
+        "tabs_label": "עתידיות או היסטוריה",
+        "upcoming": "עתידיות ({count})",
+        "history": "היסטוריה",
+        "states": {"done": "התקיים", "now": "מתקיים עכשיו", "canceled": "בוטל"},
+        "upcoming_empty": "אפס הרשמות. הלוח מלא באימונים, והיומן מלא בתירוצים.",
+        "history_empty": "עוד אין היסטוריה. גם היא מתחילה באימון אחד.",
+    },
+
+    # One-time messages: a title and one line. The keys match the results in rules.py and db.py.
+    "messages": {
+        "close": "סגירת ההודעה",
+        "registered": {"title": "המקום שמור",
+                       "text": "{name}, יום {weekday} {date}, {hours}"},
+        "canceled": {"title": "ההרשמה בוטלה", "text": "המכסה עודכנה"},
+        "canceled_paid": {"title": "ההרשמה בוטלה", "text": "הסכום ששולם לא מוחזר"},
+        "price_changed": {"title": "העלות השתנתה",
+                          "text": "ההרשמה לא נשמרה. כאן מופיעה העלות המעודכנת"},
+        "purchase_changed": {"title": "פרטי הרכישה השתנו",
+                             "text": "לא בוצעה רכישה נוספת. כאן מופיעים התאריכים והמחיר המעודכנים"},
+        "bought": {"title": "המנוי נרכש", "text": "מ-{start} עד {end}"},
+        "bought_no_health": {"title": "המנוי נרכש",
+                             "text": "מ-{start} עד {end}. הוא ייכנס לתוקף אחרי חתימה על הצהרת הבריאות"},
+        "health_signed": {"title": "ההצהרה נחתמה", "text": "תודה. אין צורך לחתום שוב"},
+        "no_subscription": {"title": "אין מנוי בתוקף", "text": "אפשר לרכוש מנוי ולנסות שוב"},
+        "started": {"title": "ההרשמה לאימון נסגרה", "text": "אפשר לבחור אימון מאוחר יותר"},
+        "too_early": {"title": "ההרשמה לאימון עוד לא נפתחה",
+                      "text": "אפשר להירשם עד 14 ימים מראש"},
+        "registered_already": {"title": "כבר יש הרשמה לאימון הזה",
+                               "text": "הוא מופיע בעמוד ההרשמות שלי"},
+        "full": {"title": "המקום האחרון נתפס", "text": "אפשר לבחור אימון אחר מהלוח"},
+        "week_full": {"title": "כבר יש 3 אימונים רגילים בשבוע הזה",
+                      "text": "אפשר לבחור אימון מיוחד, או שבוע אחר"},
+        "canceled_before": {"title": "אי אפשר להירשם שוב לאימון שבוטל",
+                            "text": "יש אימונים נוספים בלוח"},
+        "not_active": {"title": "אין הרשמה פעילה לאימון הזה", "text": "לא היה מה לבטל"},
+        "started_cancel": {"title": "אי אפשר לבטל אחרי תחילת האימון",
+                           "text": "ההרשמה נשארה כמו שהיא"},
     },
 
     "admin_pending": {
@@ -258,8 +495,10 @@ TEXTS = {
         "action": "פעולה",
         "approve": "אישור",
         "approve_label": "אישור הבקשה של {name}",
-        "approved": "הבקשה של {name} אושרה",
-        "not_waiting": "הבקשה כבר לא ממתינה לאישור",
+        "approved": {"title": "הבקשה של {name} אושרה",
+                     "text": "מעכשיו אפשר לרכוש מנוי מהאזור האישי"},
+        "not_waiting": {"title": "הבקשה כבר לא ממתינה לאישור",
+                        "text": "הרשימה כאן מעודכנת"},
         "empty": "אין בקשות ממתינות. אפשר לנשום.",
     },
 
@@ -271,6 +510,10 @@ TEXTS = {
     "server_problem": {
         "title": "משהו לא עבד",
         "text": "אין כרגע חיבור לנתונים. כדאי לנסות שוב בעוד כמה דקות.",
+    },
+    "not_found": {
+        "title": "העמוד לא נמצא",
+        "text": "אולי הכתובת השתנתה, או שחסר בה משהו.",
     },
     "back_home": "לדף הבית",
 

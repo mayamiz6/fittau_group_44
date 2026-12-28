@@ -1,0 +1,22 @@
+{# Signing the health declaration: the same text as in the registration form. #}
+{% extends "confirm.html" %}
+{% from "_icons.html" import icon %}
+
+{% block title %}{{ t.health.page_title }}{% endblock %}
+{% block title_lines %}{% for line in t.health.title_lines %}<span>{{ line }} </span>{% endfor %}{% endblock %}
+{% block explanation %}{{ t.health.text }}{% endblock %}
+
+{% block card %}
+<form method="post" action="{{ url_for('health') }}" novalidate>
+    <div class="health confirm-check{% if error %} health-invalid{% endif %}">
+        <input type="checkbox" id="health_declaration" name="health_declaration" value="yes" required
+               {% if error %}aria-invalid="true" aria-describedby="health-error"{% endif %}>
+        <div>
+            <label for="health_declaration"><strong>{{ t.register.health_title }}</strong>{{ t.register.health_text }}</label>
+            {% if error %}<p class="field-error" id="health-error">{{ icon("alert") }}<span>{{ error }}</span></p>{% endif %}
+        </div>
+    </div>
+    <button type="submit" class="btn btn-primary btn-main">{{ t.health.submit }}</button>
+</form>
+<a class="btn btn-outline btn-main" href="{{ url_for('personal') }}">{{ t.health.back }}</a>
+{% endblock %}

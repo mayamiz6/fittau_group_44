@@ -1,0 +1,26 @@
+{# Purchase confirmation: plan, exact dates and price. Opening this page saves nothing. #}
+{% extends "confirm.html" %}
+
+{% block title %}{{ t.buy.page_title }}{% endblock %}
+{% block title_lines %}{% for line in t.buy.title_lines %}<span>{{ line }} </span>{% endfor %}{% endblock %}
+{% block explanation %}{{ t.buy.text }}{% endblock %}
+
+{% block card %}
+<dl class="details">
+    <div><dt>{{ t.subscription.plan }}</dt><dd>{{ t.prices.plan_names.get(plan.subscription_type, plan.subscription_type) }}</dd></div>
+    <div><dt>{{ t.subscription["from"] }}</dt><dd>{{ plan.start | full_date }}</dd></div>
+    <div><dt>{{ t.subscription.to }}</dt><dd>{{ plan.end | full_date }}</dd></div>
+</dl>
+<div class="pink-box">
+    <p>{{ t.buy.price }}</p>
+    <p class="big-price">{{ plan.price | price }}</p>
+    {% if not trainee.health_declaration %}<p><strong>{{ t.buy.no_health }}</strong></p>{% endif %}
+</div>
+{# The server compares these two values with its own, and never uses them for the purchase. #}
+<form method="post" action="{{ url_for('buy', subscription_type=plan.subscription_type) }}">
+    <input type="hidden" name="shown_price" value="{{ plan.price }}">
+    <input type="hidden" name="shown_start" value="{{ plan.start.isoformat() }}">
+    <button type="submit" class="btn btn-primary btn-main">{{ t.buy.submit.format(price=plan.price | price) }}</button>
+</form>
+<a class="btn btn-outline btn-main" href="{{ url_for('subscription') }}">{{ t.buy.back }}</a>
+{% endblock %}

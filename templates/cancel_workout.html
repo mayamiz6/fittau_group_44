@@ -1,0 +1,25 @@
+{# Cancellation confirmation. Opening this page saves nothing. #}
+{% extends "confirm.html" %}
+{% import "_workout.html" as ui with context %}
+{% set c = t.cancel_workout %}
+
+{% block title %}{{ c.page_title }}{% endblock %}
+{% block title_lines %}{% for line in t.cancel_workout.title_lines %}<span>{{ line }} </span>{% endfor %}{% endblock %}
+{% block explanation %}{{ t.cancel_workout.text }}{% endblock %}
+
+{% block card %}
+<h2 class="workout-heading">{{ workout | workout_name }} {{ ui.special_tag(workout) }}</h2>
+<dl class="details">
+    <div><dt>{{ t.register_workout.date }}</dt><dd>{{ ui.date_line(workout) }}</dd></div>
+    <div><dt>{{ t.register_workout.trainer }}</dt><dd>{{ workout.trainer_name }}</dd></div>
+    <div><dt>{{ t.register_workout.cost }}</dt><dd>{{ ui.my_cost(workout) }}</dd></div>
+</dl>
+<div class="pink-box">
+    <p><strong>{{ c.warning }}</strong></p>
+    {% if workout.my_amount > 0 %}<p><strong>{{ c.paid_warning.format(price=workout.my_amount | price) }}</strong></p>{% endif %}
+</div>
+<form method="post" action="{{ url_for('cancel_workout', workout_number=workout.workout_number) }}">
+    <button type="submit" class="btn btn-primary btn-main">{{ c.submit_paid if workout.my_amount > 0 else c.submit }}</button>
+</form>
+<a class="btn btn-outline btn-main" href="{{ url_for('my_registrations') }}">{{ c.back }}</a>
+{% endblock %}

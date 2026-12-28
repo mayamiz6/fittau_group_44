@@ -1,0 +1,27 @@
+{# Shown instead of the schedule and the registrations when the subscription is not valid. No workout data here. #}
+{% extends "base.html" %}
+{% set l = t.locked[state] %}
+
+{% block title %}{{ t.locked.page_title }}{% endblock %}
+
+{% block content %}
+<section class="page-section">
+    <div class="container stack">
+        <div class="pending-banner band-strong">
+            <h1>{{ l.title }}</h1>
+            <p>{{ l.text }}</p>
+            <a class="btn btn-primary btn-main btn-inline" href="{{ url_for('health' if state == 'no_health' else 'subscription') }}">{{ l.button }}</a>
+        </div>
+
+        <h2 class="block-title">{{ t.locked.included_title }}</h2>
+        <div class="grid grid-3">
+            {% for number, text in [(rules.REGULAR_PER_WEEK, t.locked.regular), (rules.FREE_SPECIAL_PER_MONTH, t.locked.special), (rules.DAYS_AHEAD, t.locked.days)] %}
+            <article class="panel number-card">
+                <p class="big-number">{{ number }}</p>
+                <p>{{ text }}</p>
+            </article>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+{% endblock %}

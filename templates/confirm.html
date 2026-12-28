@@ -1,0 +1,17 @@
+{#
+  Shared confirmation page: two-line title and explanation on the right, white card on the left.
+  Pages that extend it fill: title_lines, explanation and card.
+#}
+{% extends "base.html" %}
+
+{% block content %}
+<section class="page-section">
+    <div class="container confirm-layout">
+        <div class="auth-intro">
+            <h1 class="confirm-title">{% block title_lines %}{% endblock %}</h1>
+            <p class="page-lead">{% block explanation %}{% endblock %}</p>
+        </div>
+        <div class="panel">{% block card %}{% endblock %}</div>
+    </div>
+</section>
+{% endblock %}

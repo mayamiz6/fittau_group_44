@@ -1,0 +1,85 @@
+{# Subscription: status card, the two plans with exact dates, and the purchase history. #}
+{% extends "base.html" %}
+{% set s = t.subscription %}
+
+{% block title %}{{ s.page_title }}{% endblock %}
+
+{% block content %}
+<section class="page-section">
+    <div class="container stack">
+        <h1 class="page-title">{{ s.title }}</h1>
+
+        <section class="card status-card">
+            <div>
+                <p><span class="tag{% if state != 'valid' %} tag-outline{% endif %}">{{ s.status[state] }}</span></p>
+                <p class="status-plan">{% if trainee.last_type %}{{ t.prices.plan_names.get(trainee.last_type, trainee.last_type) }}{% else %}{{ s.never }}{% endif %}</p>
+                {% if trainee.last_end_date %}
+                <p class="muted">{{ (s.ends if days_left >= 0 else s.ended).format(date=trainee.last_end_date | full_date) }}</p>
+                {% endif %}
+            </div>
+            <div>
+                <p class="card-label">{{ s.health }}</p>
+                <p class="status-value">{{ s.health_signed if trainee.health_declaration else s.health_missing }}</p>
+                {% if not trainee.health_declaration %}<a class="btn btn-primary" href="{{ url_for('health') }}">{{ s.sign }}</a>{% endif %}
+            </div>
+            {% if days_left >= 0 %}
+            <div>
+                <p class="card-label">{{ s.days_left }}</p>
+                <p class="big-number">{{ days_left }}</p>
+            </div>
+            {% endif %}
+        </section>
+
+        <h2 class="block-title">{{ s.extend if days_left >= 0 else s.buy }}</h2>
+        <div class="simple-plans">
+            {% for plan in plans %}
+            <article class="simple-plan">
+                <h3>{{ t.prices.plan_names.get(plan.subscription_type, plan.subscription_type) }}
+                    {% if plan.subscription_type == "ANNUAL" and saving > 0 %}<span class="tag">{{ s.saving.format(amount=saving | price) }}</span>{% endif %}</h3>
+                <p class="simple-plan-price plan-price-62">{{ plan.price | price }}</p>
+                <p class="simple-plan-duration">
+                    {% if plan.duration_months == 1 %}{{ t.prices.duration_one }}
+                    {% else %}{{ t.prices.duration_many.format(months=plan.duration_months) }}{% endif %}
+                </p>
+                <dl class="details">
+                    <div><dt>{{ s["from"] }}</dt><dd>{{ plan.start | full_date }}</dd></div>
+                    <div><dt>{{ s.to }}</dt><dd>{{ plan.end | full_date }}</dd></div>
+                </dl>
+                <a class="btn btn-primary btn-main" href="{{ url_for('buy', subscription_type=plan.subscription_type) }}">{{ s.choose.get(plan.subscription_type, s.choose_other) }}</a>
+            </article>
+            {% endfor %}
+        </div>
+        {% if not trainee.health_declaration %}<p class="page-lead">{{ t.buy.no_health }}</p>{% endif %}
+
+        <h2 class="block-title">{{ s.history }}</h2>
+        <section class="card">
+            {% if purchases %}
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th scope="col">{{ s.plan }}</th>
+                        <th scope="col">{{ s.purchase_date }}</th>
+                        <th scope="col">{{ s["from"] }}</th>
+                        <th scope="col">{{ s.to }}</th>
+                        <th scope="col">{{ s.paid }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for purchase in purchases %}
+                    <tr>
+                        <td data-label="{{ s.plan }}"><strong>{{ t.prices.plan_names.get(purchase.subscription_type, purchase.subscription_type) }}</strong></td>
+                        <td data-label="{{ s.purchase_date }}">{{ purchase.purchase_date | full_date }}</td>
+                        <td data-label="{{ s['from'] }}">{{ purchase.subscription_start_date | full_date }}</td>
+                        <td data-label="{{ s.to }}">{{ purchase.subscription_end_date | full_date }}</td>
+                        <td data-label="{{ s.paid }}">{{ purchase.amount_paid | price }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+            <p class="empty-state">{{ s.history_empty }}</p>
+            {% endif %}
+        </section>
+    </div>
+</section>
+{% endblock %}

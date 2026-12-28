@@ -1,13 +1,115 @@
-{# Placeholder personal page for approved trainees. The real page comes in a later step. #}
+{#
+  Personal page. Without a valid subscription: only the greeting, a notice and the
+  subscription card. With one: next workout, quotas and the nearest workouts too.
+#}
 {% extends "base.html" %}
+{% import "_workout.html" as ui with context %}
+{% set p = t.personal %}
 
-{% block title %}{{ t.personal.page_title }}{% endblock %}
+{% block title %}{{ p.page_title }}{% endblock %}
+
+{# Pink notice with a button. #}
+{% macro notice(text, button, endpoint) %}
+<div class="pink-notice">
+    <p>{{ text }}</p>
+    <a class="btn btn-primary" href="{{ url_for(endpoint) }}">{{ button }}</a>
+</div>
+{% endmacro %}
+
+{% macro subscription_card() %}
+<article class="card card-soft subscription-card">
+    <h2 class="card-title">{% if trainee.last_type %}{{ t.prices.plan_names.get(trainee.last_type, trainee.last_type) }}{% else %}{{ t.nav.subscription }}{% endif %}</h2>
+    <p><span class="tag{% if state != 'valid' %} tag-outline{% endif %}">{{ t.subscription.status[state] }}</span></p>
+    {% if trainee.last_end_date %}
+    <p class="card-label">{{ t.subscription.end_date }}</p>
+    <p class="big-date">{{ trainee.last_end_date | full_date }}</p>
+    {% else %}
+    <p class="big-date">{{ t.subscription.never }}</p>
+    {% endif %}
+    <a class="btn btn-primary" href="{{ url_for('subscription') }}">{{ t.subscription.buy if state == "no_subscription" else t.subscription.extend }}</a>
+</article>
+{% endmacro %}
 
 {% block content %}
 <section class="page-section">
-    <div class="container">
-        <h1 class="page-title">{{ t.personal.title.format(name=first_name) }}</h1>
-        <p class="auth-subtitle">{{ t.personal.text }}</p>
+    <div class="container stack">
+        <div>
+            <h1 class="page-title">{{ greeting.title.format(name=first_name) }}</h1>
+            <p class="page-lead">{{ greeting.text }}</p>
+        </div>
+
+        {% if state == "no_subscription" %}
+            {{ notice(p.notice_no_subscription, t.subscription.buy, "subscription") }}
+        {% elif state == "no_health" %}
+            {{ notice(p.notice_no_health, t.subscription.sign, "health") }}
+        {% endif %}
+        {% if state != "no_subscription" and ending_soon %}
+            {{ notice(p.notice_ending.format(date=trainee.last_end_date | full_date), t.subscription.extend, "subscription") }}
+        {% endif %}
+
+        {% if state != "valid" %}
+            {{ subscription_card() }}
+        {% else %}
+        <div class="next-layout">
+            <article class="card band-strong next-card">
+                <h2 class="card-title">{{ p.next_title }}</h2>
+                {% if upcoming %}
+                {% set next = upcoming[0] %}
+                <p class="next-line">{{ p.next_line.format(name=next | workout_name, when=next | when) }}</p>
+                <p>{{ ui.date_line(next) }} · {{ t.workout.trainer.format(name=next.trainer_name) }}
+                   {%- if next.difficulty_level %} · {{ t.workout.difficulty.format(level=next.difficulty_level) }}{% endif %}</p>
+                <div class="actions">
+                    <a class="btn btn-primary" href="{{ url_for('my_registrations') }}">{{ p.all_registrations }}</a>
+                    {{ ui.cancel_link(next, "plain-link") }}
+                </div>
+                {% else %}
+                <p class="next-line">{{ p.next_empty }}</p>
+                <p>{{ p.next_empty_text }}</p>
+                <div class="actions"><a class="btn btn-primary" href="{{ url_for('schedule') }}">{{ p.to_schedule }}</a></div>
+                {% endif %}
+            </article>
+            {{ subscription_card() }}
+        </div>
+
+        <section class="card" aria-label="{{ t.quota.title }}">
+            <div class="quota-pair">{{ ui.quota_meters(quotas) }}</div>
+        </section>
+
+        <div class="two-cards">
+            <section class="card">
+                <h2 class="card-title">{{ p.upcoming_title }}</h2>
+                {% for workout in upcoming[:3] %}
+                <div class="mini-row">
+                    <div>
+                        <p class="mini-name">{{ workout | workout_name }} {{ ui.special_tag(workout) }}</p>
+                        <p class="muted">{{ ui.date_line(workout) }}</p>
+                        <p class="muted">{{ t.workout.trainer.format(name=workout.trainer_name) }}, {{ ui.my_cost(workout) }}</p>
+                    </div>
+                    {{ ui.cancel_link(workout) }}
+                </div>
+                {% else %}
+                <p class="empty-state">{{ p.upcoming_empty }}</p>
+                {% endfor %}
+            </section>
+
+            <section class="card">
+                <h2 class="card-title">{{ p.more_title }}</h2>
+                {% for workout in suggestions %}
+                <div class="mini-row">
+                    <div>
+                        <p class="mini-name">{{ workout | workout_name }} {{ ui.special_tag(workout) }}</p>
+                        <p class="muted">{{ ui.date_line(workout) }}</p>
+                        <p class="muted">{{ t.workout.trainer.format(name=workout.trainer_name) }}, {{ ui.places_left(workout) }}</p>
+                    </div>
+                    {{ ui.register_button(workout) }}
+                </div>
+                {% else %}
+                <p class="empty-state">{{ p.more_empty }}</p>
+                {% endfor %}
+                <a class="plain-link" href="{{ url_for('schedule') }}">{{ p.to_schedule }}</a>
+            </section>
+        </div>
+        {% endif %}
     </div>
 </section>
 {% endblock %}

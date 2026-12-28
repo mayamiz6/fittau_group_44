@@ -1,7 +1,8 @@
 """FITTAU website: Flask entry point.
 
-Pages: marketing page, registration, login, waiting for approval, a placeholder
-personal page, and the admin approval screen. All SQL is in db.py.
+Pages: marketing page, registration, login, waiting for approval, the trainee area
+(personal page, health declaration, subscription, schedule, my registrations) and the
+admin approval screen. All SQL is in db.py, and the studio's rules are in rules.py.
 """
 
 import os
@@ -10,11 +11,12 @@ from datetime import date, datetime, timedelta
 from functools import wraps
 from urllib.parse import urlparse
 
-from flask import Flask, g, redirect, render_template, request, session, url_for
+from flask import Flask, abort, g, redirect, render_template, request, session, url_for
 from flask_session import Session
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import db
+import rules
 from texts.he import TEXTS
 
 app = Flask(__name__)
@@ -32,9 +34,6 @@ app.config.update(
 Session(app)
 
 db.init_app(app)
-
-# Every workout lasts the same time. Used by the schedule pages (later step).
-WORKOUT_DURATION_MINUTES = 60
 
 # Display modes. The chosen one is kept in a cookie; light is the default.
 THEMES = ["light", "dark", "eran"]
@@ -101,6 +100,30 @@ def role_required(role):
     return decorator
 
 
+def approved_required(view):
+    """Decorator for the trainee area. A trainee who is still pending goes to /pending."""
+    @wraps(view)
+    def wrapper(*args, **kwargs):
+        g.trainee = db.get_trainee(session["user_id"], rules.get_now().date())
+        g.state = rules.subscription_state(g.trainee)
+        if g.state == "pending":
+            return redirect(url_for("pending"))
+        return view(*args, **kwargs)
+    return role_required("trainee")(wrapper)
+
+
+def subscription_required(view):
+    """Decorator: only a valid subscription may enter. Others see the locked page."""
+    @wraps(view)
+    def wrapper(*args, **kwargs):
+        if g.state != "valid":
+            if request.method == "POST":
+                return redirect(url_for("schedule"))
+            return render_template("locked.html", state=g.state)
+        return view(*args, **kwargs)
+    return approved_required(wrapper)
+
+
 def user_home():
     """Address of the first page for the logged-in user, by role and approval status."""
     user = db.get_user(session["user_id"])
@@ -116,6 +139,27 @@ def database_error(error):
     """Friendly page when MySQL fails. The technical error goes to the server log only."""
     app.logger.error("Database error: %s", error)
     return render_template("message.html", message=TEXTS["server_problem"]), 503
+
+
+@app.errorhandler(404)
+def not_found(error):
+    """Friendly page for an address that does not exist."""
+    return render_template("message.html", message=TEXTS["not_found"]), 404
+
+
+# ---------------------------------------------------------------------------
+# One-time messages
+# ---------------------------------------------------------------------------
+
+def set_message(message, **values):
+    """Keep a message (title and one line) for the next page."""
+    session["message"] = {"title": message["title"].format(**values),
+                          "text": message["text"].format(**values)}
+
+
+def pop_message():
+    """The waiting message, or None. base.html calls it, so it is shown only once."""
+    return session.pop("message", None)
 
 
 # ---------------------------------------------------------------------------
@@ -141,7 +185,7 @@ def is_past_date(text):
         birth_date = datetime.strptime(text, "%Y-%m-%d").date()
     except ValueError:
         return False
-    return date(1900, 1, 1) <= birth_date < date.today()
+    return date(1900, 1, 1) <= birth_date < rules.get_now().date()
 
 
 def format_phone(text):
@@ -209,10 +253,13 @@ def current_theme():
 def is_safe_local_path(target):
     """True only for a path on this site, like '/' or '/page?x=1'.
 
-    Rejects full URLs ('https://other.site'), protocol-relative ones ('//other.site')
-    and backslash tricks, so the theme switch cannot redirect to another site.
+    Rejects full URLs ('https://other.site'), protocol-relative ones ('//other.site'),
+    backslashes and hidden characters such as a tab, so the theme control cannot
+    redirect to another site.
     """
-    if not target or not target.startswith("/") or target.startswith("//") or "\\" in target:
+    if not target.startswith("/") or target.startswith("//"):
+        return False
+    if "\\" in target or not target.isprintable():
         return False
     parsed = urlparse(target)
     return not parsed.scheme and not parsed.netloc
@@ -220,27 +267,84 @@ def is_safe_local_path(target):
 
 @app.context_processor
 def inject_globals():
-    """Values every template needs: texts, year, display mode, and the current page path."""
-    theme = current_theme()
-    next_theme = THEMES[(THEMES.index(theme) + 1) % len(THEMES)]
+    """Values every template needs: texts, display mode, current page and user."""
     # full_path ends with "?" when there is no query string; drop it.
     current_path = request.full_path.rstrip("?") if request else "/"
     user = g.get("user")  # set in load_user
     return {
         "t": TEXTS,
-        "current_year": date.today().year,
-        "theme": theme,
-        "next_theme": next_theme,
+        "current_year": rules.get_now().year,
+        "theme": current_theme(),
+        "themes": THEMES,
         "current_path": current_path,
         "user": user,
         "first_name": user["full_name"].split()[0] if user else "",
+        # Approved trainees get their own links in the top bar.
+        "trainee_nav": bool(user) and user["admin_approval_status"] == "APPROVED",
+        "active_link": NAV_LINKS.get(request.endpoint) if request else None,
+        "pop_message": pop_message,
+        "rules": rules,
     }
+
+
+# Which top bar link is marked on each trainee page.
+NAV_LINKS = {
+    "personal": "personal",
+    "schedule": "schedule",
+    "register_workout": "schedule",
+    "my_registrations": "my_registrations",
+    "cancel_workout": "my_registrations",
+    "subscription": "subscription",
+    "buy": "subscription",
+    "health": "subscription",
+}
 
 
 @app.template_filter("price")
 def format_price(amount):
     """Format a price with a thousands separator and the shekel sign: 2400 -> '2,400 ₪'."""
     return TEXTS["price_format"].format(amount=f"{round(amount):,}")
+
+
+@app.template_filter("full_date")
+def format_full_date(day):
+    """31.12.2026"""
+    return day.strftime("%d.%m.%Y")
+
+
+@app.template_filter("short_date")
+def format_short_date(day):
+    """31.12"""
+    return day.strftime("%d.%m")
+
+
+@app.template_filter("weekday")
+def format_weekday(day):
+    """The Hebrew name of the day: 'ראשון'."""
+    return TEXTS["weekdays"][(day.weekday() + 1) % 7]
+
+
+@app.template_filter("hours")
+def format_hours(workout):
+    """18:00–19:00. The two invisible marks keep it left to right inside Hebrew text."""
+    return f"\u2066{workout['start']:%H:%M}–{workout['end']:%H:%M}\u2069"
+
+
+@app.template_filter("workout_name")
+def format_workout_name(workout):
+    """The name of a special workout, or 'אימון רגיל'."""
+    return workout["workout_name"] or TEXTS["workout"]["regular_name"]
+
+
+@app.template_filter("when")
+def format_when(workout):
+    """'היום ב-19:00', 'מחר ב-19:00' or 'ביום שלישי, 05.01, ב-19:00'."""
+    days = (workout["workout_date"] - rules.get_now().date()).days
+    texts = TEXTS["workout"]
+    text = texts["today"] if days == 0 else texts["tomorrow"] if days == 1 else texts["on_day"]
+    return text.format(time=f"{workout['start']:%H:%M}",
+                       weekday=format_weekday(workout["workout_date"]),
+                       date=format_short_date(workout["workout_date"]))
 
 
 # ---------------------------------------------------------------------------
@@ -312,7 +416,8 @@ def register():
     if not errors:
         new_user = {**values, "phone_number": format_phone(values["phone_number"])}
         try:
-            db.create_trainee(new_user, generate_password_hash(password), date.today())
+            db.create_trainee(new_user, generate_password_hash(password),
+                              rules.get_now().date())
         except db.DuplicateError:
             # Someone registered the same ID or email a moment ago.
             errors = find_duplicates(values)
@@ -364,24 +469,271 @@ def pending():
     return render_template("pending.html", plans=db.get_subscription_plans())
 
 
-@app.route("/my")
-@role_required("trainee")
-def personal():
-    """Placeholder personal page, for approved trainees only."""
-    trainee = db.get_user(session["user_id"])
-    if trainee["admin_approval_status"] != "APPROVED":
-        return redirect(url_for("pending"))
-    return render_template("personal.html")
+# ---------------------------------------------------------------------------
+# Trainee area: personal page, health declaration, subscription
+# ---------------------------------------------------------------------------
 
+def greeting(now):
+    """The greeting for this hour. The last one in the list covers the night."""
+    for item in TEXTS["personal"]["greetings"]:
+        if item["from"] <= now.hour < item["to"]:
+            return item
+    return TEXTS["personal"]["greetings"][-1]
+
+
+@app.route("/my")
+@approved_required
+def personal():
+    """Personal page: greeting, notices, next workout, quotas and nearest workouts."""
+    now = rules.get_now()
+    page = {
+        "greeting": greeting(now),
+        "trainee": g.trainee,
+        "state": g.state,
+        "ending_soon": rules.is_ending_soon(g.trainee, now.date()),
+    }
+    if g.state != "valid":
+        return render_template("personal.html", **page)
+
+    registrations = db.get_registrations(session["user_id"])
+    upcoming = [r for r in registrations if rules.history_state(r, now) == "upcoming"]
+
+    # The three nearest workouts this trainee can register for, with their state.
+    suggestions = []
+    for workout in db.get_workouts(session["user_id"], now,
+                                   now + timedelta(days=rules.DAYS_AHEAD)):
+        workout["state"] = rules.row_state(workout, registrations)
+        if workout["state"] in rules.CAN_REGISTER and len(suggestions) < 3:
+            suggestions.append(workout)
+
+    return render_template("personal.html", **page, upcoming=upcoming,
+                           quotas=rules.quotas(registrations, now.date()),
+                           suggestions=suggestions)
+
+
+@app.route("/health", methods=["GET", "POST"])
+@approved_required
+def health():
+    """Sign the health declaration. It cannot be undone."""
+    if g.trainee["health_declaration"]:
+        return redirect(url_for("subscription"))
+    if request.method == "GET":
+        return render_template("health.html", error=None)
+    if "health_declaration" not in request.form:
+        return render_template("health.html", error=TEXTS["health"]["required"])
+    db.sign_health_declaration(session["user_id"])
+    set_message(TEXTS["messages"]["health_signed"])
+    return redirect(url_for("personal"))
+
+
+def add_dates(plan):
+    """Add the start and end dates that a purchase made today would get."""
+    plan["start"], plan["end"] = rules.purchase_dates(
+        g.trainee["last_end_date"], rules.get_now().date(), plan["duration_months"])
+    return plan
+
+
+@app.route("/subscription")
+@approved_required
+def subscription():
+    """Subscription status, the two plans, and the purchase history."""
+    plans = [add_dates(plan) for plan in db.get_subscription_plans()]
+    prices = {plan["subscription_type"]: plan["price"] for plan in plans}
+    saving = 0
+    if "MONTHLY" in prices and "ANNUAL" in prices:
+        saving = prices["MONTHLY"] * 12 - prices["ANNUAL"]
+    last_end = g.trainee["last_end_date"]
+    days_left = (last_end - rules.get_now().date()).days if last_end else -1
+    return render_template("subscription.html", trainee=g.trainee, state=g.state,
+                           plans=plans, saving=saving, days_left=days_left,
+                           purchases=db.get_purchases(session["user_id"]))
+
+
+@app.route("/subscription/buy/<subscription_type>", methods=["GET", "POST"])
+@approved_required
+def buy(subscription_type):
+    """Confirmation page of a purchase (GET), and the purchase itself (POST)."""
+    plan = db.get_plan(subscription_type)
+    if plan is None:
+        abort(404)
+    add_dates(plan)
+    if request.method == "GET":
+        return render_template("buy.html", plan=plan, trainee=g.trainee)
+
+    result = db.buy_subscription(session["user_id"], plan["subscription_type"],
+                                 request.form.get("shown_price", ""),
+                                 request.form.get("shown_start", ""),
+                                 rules.get_now().date())
+    if result == "changed":
+        set_message(TEXTS["messages"]["purchase_changed"])
+        return redirect(url_for("buy", subscription_type=plan["subscription_type"]))
+    if result == "bought":
+        name = "bought" if g.trainee["health_declaration"] else "bought_no_health"
+        set_message(TEXTS["messages"][name], start=format_full_date(plan["start"]),
+                    end=format_full_date(plan["end"]))
+    return redirect(url_for("subscription"))
+
+
+# ---------------------------------------------------------------------------
+# Trainee area: schedule and registrations (a valid subscription is required)
+# ---------------------------------------------------------------------------
+
+# The values each schedule filter may have. Type and trainer come from the data.
+FILTER_VALUES = {
+    "kind": ["REGULAR", "SPECIAL"],
+    "difficulty": ["1", "2", "3", "4", "5"],
+    "hours": ["morning", "noon", "evening"],
+    "free": ["1"],
+}
+
+
+def read_filters():
+    """The schedule filters from the address. An unknown value is ignored."""
+    filters = {"type": request.args.get("type", ""),
+               "trainer": request.args.get("trainer", "")}
+    for name, allowed in FILTER_VALUES.items():
+        value = request.args.get(name, "")
+        filters[name] = value if value in allowed else ""
+    return filters
+
+
+def read_day(first_day, last_day):
+    """The chosen day from the address, kept inside the registration window."""
+    try:
+        day = date.fromisoformat(request.args.get("day", ""))
+    except ValueError:
+        return first_day
+    return min(max(day, first_day), last_day)
+
+
+@app.route("/schedule")
+@subscription_required
+def schedule():
+    """The workouts of one day, inside the next 14 days."""
+    now = rules.get_now()
+    until = now + timedelta(days=rules.DAYS_AHEAD)
+    today, last_day = now.date(), until.date()
+    day = read_day(today, last_day)
+    filters = read_filters()
+
+    window = db.get_workouts(session["user_id"], now, until)
+    registrations = db.get_registrations(session["user_id"])
+    day_workouts = [w for w in window if w["workout_date"] == day]
+    workouts = [w for w in day_workouts if rules.matches_filters(w, filters)]
+    for workout in workouts:
+        workout["state"] = rules.row_state(workout, registrations)
+
+    # The strip: seven days from Sunday, with a dot where there is an active registration.
+    my_days = {r["workout_date"] for r in registrations if r["my_status"] == "ACTIVE"}
+    sunday = rules.week_start(day)
+    week = []
+    for i in range(7):
+        week_day = sunday + timedelta(days=i)
+        week.append({"date": week_day, "open": today <= week_day <= last_day,
+                     "dot": week_day in my_days})
+    previous_day = max(sunday - timedelta(days=7), today) if sunday > today else None
+    next_day = sunday + timedelta(days=7)
+
+    def link(**changes):
+        """Address of the schedule with the same day and filters, except the changes."""
+        values = {**filters, "day": day.isoformat(), **changes}
+        return url_for("schedule", **{k: v for k, v in values.items() if v})
+
+    return render_template("schedule.html", day=day, week=week, workouts=workouts,
+                           day_is_empty=not day_workouts, filters=filters, link=link,
+                           previous_day=previous_day,
+                           next_day=next_day if next_day <= last_day else None,
+                           quotas=rules.quotas(registrations, day),
+                           types=db.get_special_workout_types(),
+                           trainers=sorted({w["trainer_name"] for w in window}))
+
+
+@app.route("/schedule/<int:workout_number>/register", methods=["GET", "POST"])
+@subscription_required
+def register_workout(workout_number):
+    """Confirmation page of a registration (GET), and the registration itself (POST)."""
+    now = rules.get_now()
+    workout = db.get_workout(session["user_id"], workout_number)
+    if workout is None:
+        abort(404)
+    back_to_day = url_for("schedule", day=workout["workout_date"].isoformat())
+
+    if request.method == "GET":
+        registrations = db.get_registrations(session["user_id"])
+        problem = rules.registration_problem(g.trainee, workout, registrations, now)
+        if problem:
+            set_message(TEXTS["messages"][problem])
+            return redirect(back_to_day)
+        return render_template(
+            "register_workout.html", workout=workout,
+            cost=rules.workout_cost(workout, registrations), back_to_day=back_to_day,
+            quotas=rules.quotas(registrations, workout["workout_date"]),
+            after_subscription=workout["workout_date"] > g.trainee["last_end_date"])
+
+    # Everything is checked again inside the transaction.
+    result = db.register_for_workout(session["user_id"], workout_number,
+                                     request.form.get("shown_cost", ""), now)
+    if result == "price_changed":
+        set_message(TEXTS["messages"]["price_changed"])
+        return redirect(url_for("register_workout", workout_number=workout_number))
+    if result != "registered":
+        set_message(TEXTS["messages"][result])
+        return redirect(back_to_day)
+    set_message(TEXTS["messages"]["registered"], name=format_workout_name(workout),
+                weekday=format_weekday(workout["workout_date"]),
+                date=format_short_date(workout["workout_date"]), hours=format_hours(workout))
+    return redirect(url_for("my_registrations"))
+
+
+@app.route("/my-registrations")
+@subscription_required
+def my_registrations():
+    """Two tabs: upcoming registrations, and history (also canceled ones)."""
+    now = rules.get_now()
+    upcoming, history = [], []
+    for registration in db.get_registrations(session["user_id"]):
+        registration["state"] = rules.history_state(registration, now)
+        (upcoming if registration["state"] == "upcoming" else history).append(registration)
+    history.reverse()  # the newest first
+    tab = "history" if request.args.get("tab") == "history" else "upcoming"
+    return render_template("my_registrations.html", tab=tab, upcoming_count=len(upcoming),
+                           rows=history if tab == "history" else upcoming)
+
+
+@app.route("/my-registrations/<int:workout_number>/cancel", methods=["GET", "POST"])
+@subscription_required
+def cancel_workout(workout_number):
+    """Confirmation page of a cancellation (GET), and the cancellation itself (POST)."""
+    now = rules.get_now()
+    workout = db.get_workout(session["user_id"], workout_number)
+    # my_status is empty for a workout that only someone else registered for.
+    if workout is None or workout["my_status"] is None:
+        abort(404)
+
+    if request.method == "POST":
+        result = db.cancel_registration(session["user_id"], workout_number, now)
+        if result == "canceled" and workout["my_amount"] > 0:
+            result = "canceled_paid"
+    elif workout["my_status"] != "ACTIVE":
+        result = "not_active"
+    elif workout["start"] <= now:
+        result = "started_cancel"
+    else:
+        return render_template("cancel_workout.html", workout=workout)
+
+    set_message(TEXTS["messages"][result])
+    return redirect(url_for("my_registrations"))
+
+
+# ---------------------------------------------------------------------------
+# Admin
+# ---------------------------------------------------------------------------
 
 @app.route("/admin/pending")
 @role_required("admin")
 def admin_pending():
     """The trainees who are waiting for approval."""
-    # One-time message from the approve route below.
-    message = session.pop("message", None)
-    return render_template("admin_pending.html", trainees=db.get_pending_trainees(),
-                           message=message)
+    return render_template("admin_pending.html", trainees=db.get_pending_trainees())
 
 
 @app.route("/admin/pending/<trainee_id>/approve", methods=["POST"])
@@ -390,9 +742,9 @@ def approve(trainee_id):
     """Approve one trainee and go back to the list with a message."""
     if db.approve_trainee(trainee_id) == 1:
         trainee = db.get_user(trainee_id)
-        session["message"] = TEXTS["admin_pending"]["approved"].format(name=trainee["full_name"])
+        set_message(TEXTS["admin_pending"]["approved"], name=trainee["full_name"])
     else:
-        session["message"] = TEXTS["admin_pending"]["not_waiting"]
+        set_message(TEXTS["admin_pending"]["not_waiting"])
     return redirect(url_for("admin_pending"))
 
 

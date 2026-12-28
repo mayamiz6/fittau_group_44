@@ -1,0 +1,58 @@
+{#
+  Reusable pieces of the trainee area. Import them "with context", because they use
+  the texts (t) and the numbers in rules.py (rules).
+#}
+
+{# One quota meter: name, how many are left, a segment for each place, and the reset date. #}
+{% macro quota_meter(name, used, total, reset_date) %}
+{% set left = [total - used, 0] | max %}
+<div class="quota">
+    <p class="quota-head">
+        <strong>{{ name }}</strong>
+        <span>{% if left == 0 %}{{ t.quota.left_none }}{% elif left == 1 %}{{ t.quota.left_one }}{% else %}{{ t.quota.left_many.format(count=left) }}{% endif %}</span>
+    </p>
+    <div class="quota-segments" aria-hidden="true">
+        {% for i in range(total) %}<span class="quota-segment{% if i < used %} used{% endif %}"></span>{% endfor %}
+    </div>
+    <p class="quota-note">{{ (t.quota.used_one if used == 1 else t.quota.used_many).format(count=used, total=total, date=reset_date | short_date) }}</p>
+</div>
+{% endmacro %}
+
+{% macro quota_meters(quotas) %}
+{{ quota_meter(t.quota.regular, quotas.regular_used, rules.REGULAR_PER_WEEK, quotas.regular_reset) }}
+{{ quota_meter(t.quota.special, quotas.special_used, rules.FREE_SPECIAL_PER_MONTH, quotas.special_reset) }}
+{% endmacro %}
+
+{# The pink "special" tag. #}
+{% macro special_tag(workout) %}
+{% if workout.slot_type == "SPECIAL" %}<span class="tag tag-soft">{{ t.workout.special_tag }}</span>{% endif %}
+{% endmacro %}
+
+{% macro places_left(workout) %}
+{% set left = workout.capacity - workout.registered %}
+{%- if left <= 0 %}{{ t.workout.no_places }}{% elif left == 1 %}{{ t.workout.place_left }}{% else %}{{ t.workout.places_left.format(count=left) }}{% endif -%}
+{% endmacro %}
+
+{% macro date_line(workout) -%}
+{{ t.workout.date_line.format(weekday=workout.workout_date | weekday, date=workout.workout_date | short_date) }}, {{ workout | hours }}
+{%- endmacro %}
+
+{# Registration button: the price is on it when there is a payment. #}
+{% macro register_button(workout, style="btn-primary") %}
+<a class="btn {{ style }}" href="{{ url_for('register_workout', workout_number=workout.workout_number) }}"
+   aria-label="{{ t.workout.register_label.format(name=workout | workout_name, when=workout | when) }}">
+    {%- if workout.state == "paid" %}{{ t.workout.register_paid.format(price=workout.registration_fee | price) }}{% else %}{{ t.workout.register }}{% endif -%}
+</a>
+{% endmacro %}
+
+{% macro cancel_link(workout, style="btn btn-outline") %}
+<a class="{{ style }}" href="{{ url_for('cancel_workout', workout_number=workout.workout_number) }}"
+   aria-label="{{ t.workout.cancel_label.format(name=workout | workout_name, when=workout | when) }}">{{ t.workout.cancel }}</a>
+{% endmacro %}
+
+{# What the trainee paid for an existing registration. #}
+{% macro my_cost(workout) -%}
+{% if workout.slot_type == "REGULAR" %}{{ t.workout.cost_regular }}
+{%- elif workout.my_amount > 0 %}{{ t.workout.cost_paid.format(price=workout.my_amount | price) }}{% if workout.my_status == "CANCELED" %}, {{ t.workout.no_refund }}{% endif %}
+{%- else %}{{ t.workout.cost_free }}{% endif %}
+{%- endmacro %}

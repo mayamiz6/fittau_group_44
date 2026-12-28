@@ -1,0 +1,39 @@
+{# My registrations: two tabs (links), one white card with a row for each registration. #}
+{% extends "base.html" %}
+{% import "_workout.html" as ui with context %}
+{% set m = t.my_registrations %}
+
+{% block title %}{{ m.page_title }}{% endblock %}
+
+{% block content %}
+<section class="page-section">
+    <div class="container stack">
+        <h1 class="page-title">{{ m.title }}</h1>
+
+        <nav class="tabs" aria-label="{{ m.tabs_label }}">
+            <a class="tab" href="{{ url_for('my_registrations') }}"{% if tab == "upcoming" %} aria-current="true"{% endif %}>{{ m.upcoming.format(count=upcoming_count) }}</a>
+            <a class="tab" href="{{ url_for('my_registrations', tab='history') }}"{% if tab == "history" %} aria-current="true"{% endif %}>{{ m.history }}</a>
+        </nav>
+
+        <section class="card">
+            {% for r in rows %}
+            <div class="registration-row">
+                <p><strong>{{ t.workout.date_line.format(weekday=r.workout_date | weekday, date=r.workout_date | full_date) }}</strong><br>{{ r | hours }}</p>
+                <p class="mini-name">{{ r | workout_name }} {{ ui.special_tag(r) }}</p>
+                <p>{{ t.workout.trainer.format(name=r.trainer_name) }}</p>
+                <p>{{ ui.my_cost(r) }}</p>
+                <div>
+                    {% if r.state == "upcoming" %}{{ ui.cancel_link(r) }}
+                    {% else %}<span class="tag{% if r.state != 'now' %} tag-outline{% endif %}">{{ m.states[r.state] }}</span>{% endif %}
+                </div>
+            </div>
+            {% else %}
+            <div class="empty-state">
+                <p>{{ m.upcoming_empty if tab == "upcoming" else m.history_empty }}</p>
+                <a class="btn btn-primary" href="{{ url_for('schedule') }}">{{ t.personal.to_schedule }}</a>
+            </div>
+            {% endfor %}
+        </section>
+    </div>
+</section>
+{% endblock %}

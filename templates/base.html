@@ -1,7 +1,7 @@
 {#
-  Shared layout for every page: logo, navigation, display mode switcher, footer.
+  Shared layout for every page: logo, navigation, display mode control, one-time message, footer.
   Direction and language come from the text dictionary (Hebrew, RTL by default).
-  Pages fill the "content" block, and can replace "nav_links" for other user types.
+  Pages fill the "content" block.
   No JavaScript: the display mode comes from a cookie and is set here on the server.
 #}
 {% from "_icons.html" import icon %}
@@ -21,20 +21,23 @@
 <body>
 <a class="skip-link" href="#main">{{ t.skip_to_content }}</a>
 
-{# Navigation. Guests get login and register; logged-in users get a greeting and logout. #}
+{# Links of the top bar. Approved trainees get their own area, everyone else the marketing page. #}
 {% macro nav_links(css_class) %}
-    {% set home = url_for('home') %}
-    <a class="{{ css_class }}" href="{{ home }}#types">{{ icon("dumbbell") }}<span>{{ t.nav.types }}</span></a>
-    <a class="{{ css_class }}" href="{{ home }}#prices">{{ icon("tag") }}<span>{{ t.nav.prices }}</span></a>
-    <a class="{{ css_class }}" href="{{ home }}#faq">{{ icon("help") }}<span>{{ t.nav.faq }}</span></a>
-    {% if user %}
-    {# /login sends a logged-in user to their own first page. #}
-    <a class="{{ css_class }} nav-login" href="{{ url_for('login') }}">{{ icon("user") }}<span>{{ t.nav.greeting.format(name=first_name) }}</span></a>
-    <a class="{{ css_class }} nav-logout" href="{{ url_for('logout') }}">{{ icon("logout") }}<span>{{ t.nav.logout }}</span></a>
+    {% if trainee_nav %}
+        {% for name, icon_name in [("personal", "home"), ("schedule", "calendar"), ("my_registrations", "list"), ("subscription", "card")] %}
+        <a class="{{ css_class }}" href="{{ url_for(name) }}"{% if active_link == name %} aria-current="page"{% endif %}>{{ icon(icon_name) }}<span>{{ t.nav[name] }}</span></a>
+        {% endfor %}
     {% else %}
+        {% set home = url_for('home') %}
+        <a class="{{ css_class }}" href="{{ home }}#types">{{ icon("dumbbell") }}<span>{{ t.nav.types }}</span></a>
+        <a class="{{ css_class }}" href="{{ home }}#prices">{{ icon("tag") }}<span>{{ t.nav.prices }}</span></a>
+        <a class="{{ css_class }}" href="{{ home }}#faq">{{ icon("help") }}<span>{{ t.nav.faq }}</span></a>
+    {% endif %}
+{% endmacro %}
+
+{% macro guest_links(css_class) %}
     <a class="{{ css_class }} nav-login" href="{{ url_for('login') }}">{{ icon("login") }}<span>{{ t.nav.login }}</span></a>
     <a class="{{ css_class }} nav-cta" href="{{ url_for('register') }}">{{ icon("user-plus") }}<span>{{ t.nav.register }}</span></a>
-    {% endif %}
 {% endmacro %}
 
 <header class="site-header">
@@ -43,27 +46,52 @@
             <img src="{{ url_for('static', filename='img/fittau-logo.png') }}" alt="{{ t.logo_alt }}">
         </a>
 
-        {# Top bar: shown on desktop only, the bottom bar replaces it on phones. #}
+        {# Shown on wide screens only. The bottom bar replaces it on phones. #}
         <nav class="top-nav" aria-label="{{ t.nav.label }}">
-            {% block top_nav %}{{ nav_links("top-nav-link") }}{% endblock %}
+            {{ nav_links("top-nav-link") }}
         </nav>
 
-        {# Display mode switcher: a plain form. The server saves the next mode
-           (light -> dark -> eran) in a cookie and sends the user back to this page. #}
+        {# Display mode: one form with three submit buttons. The server saves the choice
+           in a cookie and sends the user back to this same page. #}
         <form class="theme-form" method="post" action="{{ url_for('set_theme') }}">
-            <input type="hidden" name="theme" value="{{ next_theme }}">
             <input type="hidden" name="next" value="{{ current_path }}">
-            <button type="submit" class="theme-toggle"
-                    aria-label="{{ t.theme.button_label }}: {{ t.theme[theme] }}"
-                    title="{{ t.theme.current }}: {{ t.theme[theme] }}">
-                {{ icon("contrast") }}
-                <span>{{ t.theme[theme] }}</span>
-            </button>
+            {{ icon("contrast", "icon theme-icon") }}
+            <span class="theme-label" id="theme-label">{{ t.theme.label }}</span>
+            <div class="theme-options" role="group" aria-labelledby="theme-label">
+                {% for name in themes %}
+                <button type="submit" name="theme" value="{{ name }}" class="theme-option"
+                        aria-pressed="{{ 'true' if name == theme else 'false' }}"><span
+                        class="theme-dot theme-dot-{{ name }}" aria-hidden="true"></span>{{ t.theme[name] }}</button>
+                {% endfor %}
+            </div>
         </form>
+
+        <div class="account{% if not user %} account-guest{% endif %}">
+            {% if user %}
+            {# /login sends a logged-in user to their own first page. #}
+            <a class="top-nav-link nav-login" href="{{ url_for('login') }}">{{ t.nav.greeting.format(name=first_name) }}</a>
+            <a class="top-nav-link" href="{{ url_for('logout') }}">{{ t.nav.logout }}</a>
+            {% else %}
+            {{ guest_links("top-nav-link") }}
+            {% endif %}
+        </div>
     </div>
 </header>
 
 <main id="main">
+    {# One-time message from the server. The X is a link to this page, without the message. #}
+    {% set one_time = pop_message() %}
+    {% if one_time %}
+    <div class="container">
+        <div class="message-bar" role="status">
+            <div>
+                <p class="message-title">{{ one_time.title }}</p>
+                <p>{{ one_time.text }}</p>
+            </div>
+            <a class="message-close" href="{{ current_path }}" aria-label="{{ t.messages.close }}">{{ icon("close") }}</a>
+        </div>
+    </div>
+    {% endif %}
     {% block content %}{% endblock %}
 </main>
 
@@ -85,9 +113,10 @@
     </div>
 </footer>
 
-{# Phone bottom bar: the same items as the top bar. #}
+{# Phone bottom bar: the links of the top bar. Guests also get login and register. #}
 <nav class="bottom-nav" aria-label="{{ t.nav.label }}">
-    {% block bottom_nav %}{{ nav_links("bottom-nav-link") }}{% endblock %}
+    {{ nav_links("bottom-nav-link") }}
+    {% if not user %}{{ guest_links("bottom-nav-link") }}{% endif %}
 </nav>
 
 </body>

@@ -1,0 +1,116 @@
+{#
+  Schedule of one day. Days, arrows and tabs are links, the filters are a GET form.
+  link(...) comes from main.py: the same address with some values changed.
+#}
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% import "_workout.html" as ui with context %}
+{% set s = t.schedule %}
+
+{% block title %}{{ s.page_title }}{% endblock %}
+
+{# A select with "all" first. options is a list of (value, text). #}
+{% macro select(name, label, options) %}
+<div class="field filter-field">
+    <label for="{{ name }}">{{ label }}</label>
+    <select id="{{ name }}" name="{{ name }}">
+        <option value="">{{ s.all }}</option>
+        {% for value, text in options %}
+        <option value="{{ value }}"{% if filters[name] == value | string %} selected{% endif %}>{{ text }}</option>
+        {% endfor %}
+    </select>
+</div>
+{% endmacro %}
+
+{% macro week_arrow(target_day, label, icon_name) %}
+{% if target_day %}<a class="week-arrow" href="{{ link(day=target_day.isoformat()) }}" aria-label="{{ label }}">{{ icon(icon_name) }}</a>
+{% else %}<span class="week-arrow closed" aria-hidden="true">{{ icon(icon_name) }}</span>{% endif %}
+{% endmacro %}
+
+{% block content %}
+<section class="page-section">
+    <div class="container stack">
+        <div class="schedule-head">
+            <h1 class="page-title">{{ s.title }}</h1>
+            <div class="quota-pair">{{ ui.quota_meters(quotas) }}</div>
+        </div>
+
+        <nav class="day-strip" aria-label="{{ s.days_label }}">
+            {{ week_arrow(previous_day, s.previous_week, "arrow-right") }}
+            <div class="days">
+                {% for item in week %}
+                {% set inside %}
+                    <span class="day-name">{{ item.date | weekday }}</span>
+                    <span class="day-date">{{ item.date | short_date }}</span>
+                    {% if item.dot %}<span class="day-dot"><span class="visually-hidden">{{ s.has_registration }}</span></span>{% endif %}
+                {% endset %}
+                {% if item.open %}
+                <a class="day" href="{{ link(day=item.date.isoformat()) }}"{% if item.date == day %} aria-current="date"{% endif %}>{{ inside }}</a>
+                {% else %}
+                <span class="day closed">{{ inside }}</span>
+                {% endif %}
+                {% endfor %}
+            </div>
+            {{ week_arrow(next_day, s.next_week, "arrow-left") }}
+        </nav>
+
+        <div class="filters">
+            <nav class="tabs" aria-label="{{ s.kinds_label }}">
+                {% for value, text in s.kinds.items() %}
+                <a class="tab" href="{{ link(kind=value) }}"{% if filters.kind == value %} aria-current="true"{% endif %}>{{ text }}</a>
+                {% endfor %}
+            </nav>
+            <form class="filter-form" method="get" action="{{ url_for('schedule') }}">
+                <input type="hidden" name="day" value="{{ day.isoformat() }}">
+                {% if filters.kind %}<input type="hidden" name="kind" value="{{ filters.kind }}">{% endif %}
+                {% set type_options = [] %}
+                {% for type in types %}{% set _ = type_options.append((type.special_workout_type_number, type.workout_name)) %}{% endfor %}
+                {{ select("type", s.type, type_options) }}
+                {% set trainer_options = [] %}
+                {% for name in trainers %}{% set _ = trainer_options.append((name, name)) %}{% endfor %}
+                {{ select("trainer", s.trainer, trainer_options) }}
+                {% set difficulty_options = [] %}
+                {% for level in range(1, 6) %}{% set _ = difficulty_options.append((level, t.workout.difficulty.format(level=level))) %}{% endfor %}
+                {{ select("difficulty", s.difficulty, difficulty_options) }}
+                {{ select("hours", s.hours, s.hours_options.items()) }}
+                <label class="filter-check"><input type="checkbox" name="free" value="1"{% if filters.free %} checked{% endif %}>{{ s.free }}</label>
+                <button type="submit" class="btn btn-primary">{{ s.submit }}</button>
+                <a class="plain-link" href="{{ url_for('schedule', day=day.isoformat()) }}">{{ s.clear_filters }}</a>
+            </form>
+        </div>
+
+        <h2 class="block-title">{{ t.workout.date_line.format(weekday=day | weekday, date=day | full_date) }}</h2>
+        {% for w in workouts %}
+        <article class="workout-row{% if w.state == 'registered' %} is-registered{% elif w.state in ['canceled', 'full', 'week_full'] %} is-muted{% endif %}">
+            <div class="time-block{% if w.slot_type == 'SPECIAL' %} time-special{% endif %}">
+                <span class="time-start">{{ w.start.strftime("%H:%M") }}</span>
+                <span>{{ t.workout.until.format(time=w.end.strftime("%H:%M")) }}</span>
+            </div>
+            <div class="workout-main">
+                <h3>{{ w | workout_name }} {{ ui.special_tag(w) }}
+                    {% if w.state == "registered" %}<span class="tag">{{ t.workout.registered_tag }}</span>{% endif %}</h3>
+                <p>{{ t.workout.trainer.format(name=w.trainer_name) }}
+                    {%- if w.difficulty_level %} · {{ t.workout.difficulty.format(level=w.difficulty_level) }}{% endif %}</p>
+            </div>
+            <div class="workout-places">
+                <p><strong>{{ ui.places_left(w) }}</strong></p>
+                <p>{{ t.workout.registered_count.format(count=w.registered, capacity=w.capacity) }}</p>
+            </div>
+            <div class="workout-action">
+                {% if w.state == "registered" %}{{ ui.cancel_link(w) }}
+                {% elif w.state in rules.CAN_REGISTER %}
+                    {{ ui.register_button(w) }}
+                    {% if w.state == "free" %}<p>{{ t.workout.cost_free_count.format(number=quotas.special_used + 1, total=rules.FREE_SPECIAL_PER_MONTH) }}</p>
+                    {% elif w.state == "regular" %}<p>{{ t.workout.cost_regular }}</p>{% endif %}
+                {% else %}<p>{{ t.workout[w.state] }}</p>{% endif %}
+            </div>
+        </article>
+        {% else %}
+        <div class="card empty-state">
+            <p>{{ s.empty_day if day_is_empty else s.empty_filters }}</p>
+            {% if not day_is_empty %}<a class="btn btn-outline" href="{{ url_for('schedule', day=day.isoformat()) }}">{{ s.clear_filters }}</a>{% endif %}
+        </div>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}

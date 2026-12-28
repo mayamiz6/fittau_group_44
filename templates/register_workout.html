@@ -1,0 +1,42 @@
+{# Registration confirmation, shown before every registration. Opening this page saves nothing. #}
+{% extends "confirm.html" %}
+{% import "_workout.html" as ui with context %}
+{% set c = t.register_workout %}
+
+{% block title %}{{ c.page_title }}{% endblock %}
+{% block title_lines %}{% for line in t.register_workout.title_lines %}<span>{{ line }} </span>{% endfor %}{% endblock %}
+{% block explanation %}{{ t.register_workout.text }}{% endblock %}
+
+{% block card %}
+<h2 class="workout-heading">{{ workout | workout_name }} {{ ui.special_tag(workout) }}</h2>
+<dl class="details">
+    <div><dt>{{ c.date }}</dt><dd>{{ ui.date_line(workout) }}</dd></div>
+    <div><dt>{{ c.trainer }}</dt><dd>{{ workout.trainer_name }}</dd></div>
+    {% if workout.difficulty_level %}
+    <div><dt>{{ c.difficulty }}</dt><dd>{{ t.workout.difficulty.format(level=workout.difficulty_level) }}</dd></div>
+    {% endif %}
+    <div><dt>{{ c.places }}</dt><dd>{{ ui.places_left(workout) }}, {{ t.workout.registered_count.format(count=workout.registered, capacity=workout.capacity) }}</dd></div>
+    <div><dt>{{ c.cost }}</dt><dd>
+        {%- if workout.slot_type == "REGULAR" %}{{ t.workout.cost_regular }}
+        {%- elif cost > 0 %}{{ cost | price }}
+        {%- else %}{{ t.workout.cost_free_count.format(number=quotas.special_used + 1, total=rules.FREE_SPECIAL_PER_MONTH) }}{% endif -%}
+    </dd></div>
+</dl>
+<div class="pink-box">
+    {% if cost > 0 %}
+    <p>{{ c.paid_reason }}</p>
+    <p class="big-price">{{ cost | price }}</p>
+    <p><strong>{{ c.no_refund }}</strong></p>
+    {% endif %}
+    <p>{{ c.warning }}</p>
+    {% if after_subscription %}<p>{{ c.after_subscription }}</p>{% endif %}
+</div>
+{# The server compares this cost with its own, and never uses it for the registration. #}
+<form method="post" action="{{ url_for('register_workout', workout_number=workout.workout_number) }}">
+    <input type="hidden" name="shown_cost" value="{{ cost }}">
+    <button type="submit" class="btn btn-primary btn-main">
+        {%- if cost > 0 %}{{ c.submit_paid.format(price=cost | price) }}{% else %}{{ c.submit_free }}{% endif -%}
+    </button>
+</form>
+<a class="btn btn-outline btn-main" href="{{ back_to_day }}">{{ c.back }}</a>
+{% endblock %}
