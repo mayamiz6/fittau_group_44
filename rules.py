@@ -199,3 +199,85 @@ def matches_filters(workout, filters):
     if filters["free"] and workout["registered"] >= workout["capacity"]:
         return False
     return True
+
+
+# ---------------------------------------------------------------------------
+# Admin: the weekly schedule
+# ---------------------------------------------------------------------------
+
+def slot_start(slot, sunday):
+    """When a fixed slot starts in the week that opens on this Sunday (day 1 = Sunday)."""
+    day = sunday + timedelta(days=slot["day_of_week"] - 1)
+    return datetime.combine(day, time.min) + slot["start_time"]
+
+
+def registration_opens(workout):
+    """The day from which trainees can register: 14 days before the workout."""
+    return workout["workout_date"] - timedelta(days=DAYS_AHEAD)
+
+
+def is_open_for_registration(workout, now):
+    """True unless the workout is still more than 14 days ahead."""
+    return workout["start"] <= now + timedelta(days=DAYS_AHEAD)
+
+
+def build_week(slots, workouts, sunday, now):
+    """Seven days with their fixed slots. Each slot has a workout, or is free or passed."""
+    by_slot = {(w["start"], w["slot_type"]): w for w in workouts}
+    week = [{"date": sunday + timedelta(days=i), "slots": []} for i in range(7)]
+    for slot in slots:
+        start = slot_start(slot, sunday)
+        week[slot["day_of_week"] - 1]["slots"].append({
+            "start": start,
+            "slot_type": slot["slot_type"],
+            "workout": by_slot.get((start, slot["slot_type"])),
+            "passed": start <= now,
+        })
+    return week
+
+
+def free_slots(slots, taken, sunday, now):
+    """Slots of this week without a workout whose time has not passed.
+
+    taken is a set of (start, slot type) of the scheduled workouts.
+    """
+    starts = [(slot_start(slot, sunday), slot["slot_type"]) for slot in slots]
+    return [item for item in starts if item[0] > now and item not in taken]
+
+
+def first_free_week(slots, taken, now):
+    """The Sunday of the first week that still has a free slot."""
+    sunday = week_start(now.date())
+    while slots and not free_slots(slots, taken, sunday, now):
+        sunday += timedelta(days=7)
+    return sunday
+
+
+def scheduled_until(slots, taken, now):
+    """The last date up to which every slot has a workout, or None if one is free today."""
+    if not slots:
+        return None
+    sunday = first_free_week(slots, taken, now)
+    first_free = min(free_slots(slots, taken, sunday, now))[0].date()
+    return first_free - timedelta(days=1) if first_free > now.date() else None
+
+
+# ---------------------------------------------------------------------------
+# Admin: trainees
+# ---------------------------------------------------------------------------
+
+def is_new_trainee(trainee, today):
+    """True during the first month of the first subscription."""
+    first = trainee["first_start_date"]
+    return first is not None and first <= today < add_months(first, 1)
+
+
+def in_trainee_tab(trainee, tab, today):
+    """Does this approved trainee belong to the tab: all, active, inactive or new?"""
+    if tab == "new":
+        return is_new_trainee(trainee, today)
+    if tab == "active":
+        return subscription_state(trainee) == "valid"
+    if tab == "inactive":
+        return subscription_state(trainee) != "valid"
+    return True

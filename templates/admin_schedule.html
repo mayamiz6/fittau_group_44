@@ -1,0 +1,56 @@
+{# One week, Sunday to Saturday. Every fixed slot is a card: a workout, a free slot, or a slot that passed. #}
+{% extends "admin_base.html" %}
+{% import "_admin.html" as ui with context %}
+{% set s = t.admin_schedule %}
+
+{% block title %}{{ s.page_title }}{% endblock %}
+
+{% block admin_content %}
+<div class="admin-head">
+    <div>
+        <h1>{{ s.title }}</h1>
+        <p class="muted"><bdi>{{ sunday | full_date }}</bdi> – <bdi>{{ saturday | full_date }}</bdi></p>
+    </div>
+    <nav class="head-actions" aria-label="{{ s.title }}">
+        <a class="btn btn-outline" href="{{ url_for('admin_schedule', week=previous_week.isoformat()) }}">{{ s.previous }}</a>
+        <a class="btn btn-primary" href="{{ url_for('admin_schedule') }}">{{ s.this_week }}</a>
+        <a class="btn btn-outline" href="{{ url_for('admin_schedule', week=next_week.isoformat()) }}">{{ s.next_week }}</a>
+    </nav>
+</div>
+
+<div class="week-grid">
+    {% for day in week %}
+    <section class="week-day">
+        <h2{% if day.date == now.date() %} class="is-today"{% endif %}>{{ day.date | weekday }} <span>{{ day.date | short_date }}</span></h2>
+        {% for slot in day.slots %}
+        {% set w = slot.workout %}
+        {% if w %}
+        <a class="slot-card{% if slot.slot_type == 'SPECIAL' %} slot-special{% endif %}{% if slot.passed %} slot-past{% endif %}"
+           href="{{ url_for('admin_workout', workout_number=w.workout_number) }}">
+            <span class="slot-time">{{ w | hours }}</span>
+            <span class="slot-body">
+                <strong>{{ ui.short_name(w) }}</strong>
+                <span>{{ w.trainer_name }}</span>
+                {% if rules.is_open_for_registration(w, now) %}{{ ui.places(w) }}
+                {% else %}<span>{{ t.admin.opens.format(date=rules.registration_opens(w) | short_date) }}</span>{% endif %}
+            </span>
+        </a>
+        {% elif slot.passed %}
+        <div class="slot-card slot-free slot-past">
+            <span class="slot-hour">{{ slot.start.strftime("%H:%M") }}</span>
+            <span>{{ t.admin.slot[slot.slot_type] }}</span>
+            <span>{{ s.passed }}</span>
+        </div>
+        {% else %}
+        <a class="slot-card slot-free" href="{{ url_for('admin_schedule_new', date=day.date.isoformat(), time=slot.start.strftime('%H:%M'), slot_type=slot.slot_type) }}">
+            <span class="slot-hour">{{ slot.start.strftime("%H:%M") }}</span>
+            <strong>{{ s.free_slot }}</strong>
+            <span>{{ t.admin.slot[slot.slot_type] }}</span>
+        </a>
+        {% endif %}
+        {% else %}<p class="muted">{{ s.no_slots }}</p>
+        {% endfor %}
+    </section>
+    {% endfor %}
+</div>
+{% endblock %}

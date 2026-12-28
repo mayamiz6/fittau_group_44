@@ -1,0 +1,50 @@
+{# Reusable pieces of the admin area. Import "with context" (they use the texts, t). #}
+
+{# "6 of 20" with a bar. <meter> is drawn by the browser, so no inline width is needed. #}
+{% macro places(workout) %}
+<span class="places">
+    <span>{{ t.admin.count.format(count=workout.registered, capacity=workout.capacity) }}</span>
+    {% if workout.registered >= workout.capacity %}<span class="tag tag-small">{{ t.admin.full }}</span>{% endif %}
+    <meter min="0" max="{{ workout.capacity }}" value="{{ workout.registered }}" aria-hidden="true"></meter>
+</span>
+{% endmacro %}
+
+{% macro short_name(workout) %}{{ workout.workout_name or t.admin.regular }}{% endmacro %}
+
+{% macro payment(slot_type, amount) -%}
+{% if slot_type == "REGULAR" %}{{ t.workout.cost_regular }}{% elif amount > 0 %}{{ t.workout.cost_paid.format(price=amount | price) }}{% else %}{{ t.workout.cost_free }}{% endif %}
+{%- endmacro %}
+
+{% macro phone(number) %}<a href="tel:{{ number }}"><bdi>{{ number }}</bdi></a>{% endmacro %}
+
+{# Radio buttons of trainers. checked is a trainer ID, or None. #}
+{% macro trainer_radios(trainers, checked=None) %}
+<fieldset class="radio-list">
+    <legend>{{ t.admin.choose_trainer }}</legend>
+    {% for trainer in trainers %}
+    <label class="radio-row">
+        <input type="radio" name="trainer_id" value="{{ trainer.trainer_id }}" required{% if trainer.trainer_id == checked %} checked{% endif %}>
+        <span>{{ trainer.full_name }}</span>
+    </label>
+    {% endfor %}
+</fieldset>
+{% endmacro %}
+
+{# One special type as the content of a tile link. #}
+{% macro type_tile(type, href, chosen) %}
+<a class="type-tile" href="{{ href }}"{% if chosen %} aria-current="true"{% endif %}>
+    <strong>{{ type.workout_name }}</strong>
+    <span>{{ t.types.difficulty.format(level=type.difficulty_level) }}</span>
+    <span>{{ t.types.max_participants.format(count=type.max_participants) }}, {{ type.registration_fee | price }}</span>
+</a>
+{% endmacro %}
+
+{# Future workouts of a trainer, each with a link to replace the trainer. #}
+{% macro replace_list(workouts) %}
+<ul class="replace-list">
+    {% for w in workouts %}
+    <li><span>{{ w | workout_name }}, {{ t.workout.date_line.format(weekday=w.workout_date | weekday, date=w.workout_date | full_date) }}, {{ w | hours }}</span>
+        <a class="plain-link" href="{{ url_for('admin_replace_trainer', workout_number=w.workout_number) }}">{{ t.admin_workout.replace }}</a></li>
+    {% endfor %}
+</ul>
+{% endmacro %}

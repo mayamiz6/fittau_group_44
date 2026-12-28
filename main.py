@@ -2,12 +2,13 @@
 
 Pages: marketing page, registration, login, waiting for approval, the trainee area
 (personal page, health declaration, subscription, schedule, my registrations) and the
-admin approval screen. All SQL is in db.py, and the studio's rules are in rules.py.
+admin area (home, schedule, trainers, types, prices, trainees, approvals). All SQL is in db.py, and the studio's rules are in rules.py.
 """
 
 import os
 import re
 from datetime import date, datetime, timedelta
+from decimal import Decimal
 from functools import wraps
 from urllib.parse import urlparse
 
@@ -124,11 +125,20 @@ def subscription_required(view):
     return approved_required(wrapper)
 
 
+def admin_required(view):
+    """Decorator for every admin page and action. Also counts the pending, for the menu."""
+    @wraps(view)
+    def wrapper(*args, **kwargs):
+        g.pending_count = db.count_pending()
+        return view(*args, **kwargs)
+    return role_required("admin")(wrapper)
+
+
 def user_home():
     """Address of the first page for the logged-in user, by role and approval status."""
     user = db.get_user(session["user_id"])
     if user["role"] == "admin":
-        return url_for("admin_pending")
+        return url_for("admin_home")
     if user["admin_approval_status"] == "APPROVED":
         return url_for("personal")
     return url_for("pending")
@@ -282,12 +292,13 @@ def inject_globals():
         # Approved trainees get their own links in the top bar.
         "trainee_nav": bool(user) and user["admin_approval_status"] == "APPROVED",
         "active_link": NAV_LINKS.get(request.endpoint) if request else None,
+        "pending_count": g.get("pending_count", 0),
         "pop_message": pop_message,
         "rules": rules,
     }
 
 
-# Which top bar link is marked on each trainee page.
+# Which menu link is marked on each page.
 NAV_LINKS = {
     "personal": "personal",
     "schedule": "schedule",
@@ -297,13 +308,36 @@ NAV_LINKS = {
     "subscription": "subscription",
     "buy": "subscription",
     "health": "subscription",
+    # Admin side menu.
+    "admin_home": "home",
+    "admin_schedule": "schedule",
+    "admin_schedule_new": "schedule",
+    "admin_workout": "schedule",
+    "admin_replace_trainer": "schedule",
+    "admin_change_type": "schedule",
+    "admin_pending": "pending",
+    "admin_trainees": "trainees",
+    "admin_trainee": "trainees",
+    "admin_reports": "reports",
+    "admin_trainers": "trainers",
+    "admin_trainer_new": "trainers",
+    "admin_trainer": "trainers",
+    "admin_trainer_remove": "trainers",
+    "admin_types": "types",
+    "admin_type_new": "types",
+    "admin_type": "types",
+    "admin_plans": "plans",
+    "admin_plan_price": "plans",
 }
 
 
 @app.template_filter("price")
 def format_price(amount):
     """Format a price with a thousands separator and the shekel sign: 2400 -> '2,400 ₪'."""
-    return TEXTS["price_format"].format(amount=f"{round(amount):,}")
+    # Agorot are shown only when there are any: 50 -> '50 ₪', 49.90 -> '49.90 ₪'.
+    amount = round(amount, 2)
+    text = f"{amount:,.0f}" if amount == int(amount) else f"{amount:,.2f}"
+    return TEXTS["price_format"].format(amount=text)
 
 
 @app.template_filter("full_date")
@@ -685,16 +719,22 @@ def register_workout(workout_number):
     return redirect(url_for("my_registrations"))
 
 
+def split_registrations(trainee_id, now):
+    """All registrations of a trainee as two lists: upcoming (nearest first), and history
+    (newest first, also canceled ones)."""
+    upcoming, history = [], []
+    for registration in db.get_registrations(trainee_id):
+        registration["state"] = rules.history_state(registration, now)
+        (upcoming if registration["state"] == "upcoming" else history).append(registration)
+    history.reverse()
+    return upcoming, history
+
+
 @app.route("/my-registrations")
 @subscription_required
 def my_registrations():
     """Two tabs: upcoming registrations, and history (also canceled ones)."""
-    now = rules.get_now()
-    upcoming, history = [], []
-    for registration in db.get_registrations(session["user_id"]):
-        registration["state"] = rules.history_state(registration, now)
-        (upcoming if registration["state"] == "upcoming" else history).append(registration)
-    history.reverse()  # the newest first
+    upcoming, history = split_registrations(session["user_id"], rules.get_now())
     tab = "history" if request.args.get("tab") == "history" else "upcoming"
     return render_template("my_registrations.html", tab=tab, upcoming_count=len(upcoming),
                            rows=history if tab == "history" else upcoming)
@@ -726,18 +766,58 @@ def cancel_workout(workout_number):
 
 
 # ---------------------------------------------------------------------------
-# Admin
+# Admin: home, trainees and approvals
 # ---------------------------------------------------------------------------
 
+@app.route("/admin")
+@admin_required
+def admin_home():
+    """Numbers of this month, today's workouts, the schedule status and the trainers."""
+    now = rules.get_now()
+    today = now.date()
+    first_day = today.replace(day=1)
+    # A workout was held if it ended, so it started at least 60 minutes ago.
+    started_until = now - timedelta(minutes=rules.WORKOUT_DURATION_MINUTES)
+
+    states = [rules.subscription_state(t) for t in db.get_approved_trainees(today)]
+    held = [w for w in db.get_workouts_by_date(first_day, today) if w["end"] <= now]
+    places = sum(w["capacity"] for w in held)
+    slots, taken = db.get_fixed_slots(), db.get_taken_slots(today)
+    next_sunday = rules.week_start(today) + timedelta(days=7)
+
+    return render_template(
+        "admin_home.html",
+        now=now,
+        active_count=states.count("valid"),
+        inactive_count=len(states) - states.count("valid"),
+        subscription_income=db.get_subscription_income(first_day, today),
+        special_income=db.get_special_income(first_day, started_until),
+        occupancy=round(100 * sum(w["registered"] for w in held) / places) if places else None,
+        today_workouts=db.get_workouts_by_date(today, today),
+        scheduled_until=rules.scheduled_until(slots, taken, now),
+        free_week=rules.first_free_week(slots, taken, now),
+        next_sunday=next_sunday,
+        next_week_free=len(rules.free_slots(slots, taken, next_sunday, now)),
+        trainers=[t for t in db.get_trainers(now) if t["removal_date"] is None],
+    )
+
+
+@app.route("/admin/reports")
+@admin_required
+def admin_reports():
+    """Placeholder. The reports are a separate step."""
+    return render_template("admin_reports.html")
+
+
 @app.route("/admin/pending")
-@role_required("admin")
+@admin_required
 def admin_pending():
     """The trainees who are waiting for approval."""
     return render_template("admin_pending.html", trainees=db.get_pending_trainees())
 
 
 @app.route("/admin/pending/<trainee_id>/approve", methods=["POST"])
-@role_required("admin")
+@admin_required
 def approve(trainee_id):
     """Approve one trainee and go back to the list with a message."""
     if db.approve_trainee(trainee_id) == 1:
@@ -746,6 +826,472 @@ def approve(trainee_id):
     else:
         set_message(TEXTS["admin_pending"]["not_waiting"])
     return redirect(url_for("admin_pending"))
+
+
+TRAINEE_TABS = ["all", "active", "inactive", "new"]
+TRAINEES_PER_PAGE = 15
+
+
+@app.route("/admin/trainees")
+@admin_required
+def admin_trainees():
+    """Approved trainees: tabs with counts, search by name, 15 in a page."""
+    today = rules.get_now().date()
+    search = request.args.get("search", "").strip()
+    tab = request.args.get("tab", "all")
+    if tab not in TRAINEE_TABS:
+        tab = "all"
+
+    found = [t for t in db.get_approved_trainees(today)
+             if search.lower() in t["full_name"].lower()]
+    for trainee in found:
+        trainee["state"] = rules.subscription_state(trainee)
+    counts = {name: sum(rules.in_trainee_tab(t, name, today) for t in found)
+              for name in TRAINEE_TABS}
+    rows = [t for t in found if rules.in_trainee_tab(t, tab, today)]
+
+    pages = max(1, (len(rows) + TRAINEES_PER_PAGE - 1) // TRAINEES_PER_PAGE)
+    page = min(max(request.args.get("page", 1, type=int), 1), pages)
+    first = (page - 1) * TRAINEES_PER_PAGE
+    return render_template("admin_trainees.html", tab=tab, search=search, counts=counts,
+                           page=page, pages=pages,
+                           trainees=rows[first:first + TRAINEES_PER_PAGE])
+
+
+@app.route("/admin/trainees/<trainee_id>")
+@admin_required
+def admin_trainee(trainee_id):
+    """Everything about one approved trainee. View only."""
+    now = rules.get_now()
+    trainee = db.get_trainee(trainee_id, now.date())
+    if trainee is None or trainee["admin_approval_status"] != "APPROVED":
+        abort(404)
+    upcoming, history = split_registrations(trainee_id, now)
+    tab = "history" if request.args.get("tab") == "history" else "upcoming"
+    return render_template("admin_trainee.html", trainee=trainee, tab=tab,
+                           state=rules.subscription_state(trainee),
+                           purchases=db.get_purchases(trainee_id),
+                           upcoming_count=len(upcoming), history_count=len(history),
+                           rows=history if tab == "history" else upcoming)
+
+
+# ---------------------------------------------------------------------------
+# Admin: weekly schedule and workouts
+# ---------------------------------------------------------------------------
+
+def read_date(name):
+    """A date from the address or the form, or None. Only years that make sense."""
+    try:
+        day = date.fromisoformat(request.values.get(name, ""))
+    except ValueError:
+        return None
+    return day if 2000 <= day.year <= 2100 else None
+
+
+def show_week(day):
+    """Redirect to the week of this day in the admin schedule."""
+    return redirect(url_for("admin_schedule", week=rules.week_start(day).isoformat()))
+
+
+@app.route("/admin/schedule")
+@admin_required
+def admin_schedule():
+    """One week: every fixed slot, with its workout or a link to schedule one."""
+    now = rules.get_now()
+    sunday = rules.week_start(read_date("week") or now.date())
+    saturday = sunday + timedelta(days=6)
+    return render_template(
+        "admin_schedule.html", now=now, sunday=sunday, saturday=saturday,
+        week=rules.build_week(db.get_fixed_slots(), db.get_workouts_by_date(sunday, saturday),
+                              sunday, now),
+        previous_week=sunday - timedelta(days=7), next_week=sunday + timedelta(days=7))
+
+
+def find_slot(day, start_text, slot_type):
+    """The fixed slot of this date and time, with its start. (None, None) if there is none."""
+    for slot in db.get_fixed_slots():
+        start = rules.slot_start(slot, rules.week_start(day))
+        if (start.date() == day and f"{start:%H:%M}" == start_text
+                and slot["slot_type"] == slot_type):
+            return slot, start
+    return None, None
+
+
+def find_type(types):
+    """The type chosen in the address or the form, if it is one of these types."""
+    for special_type in types:
+        if str(special_type["special_workout_type_number"]) == request.values.get("type"):
+            return special_type
+    return None
+
+
+@app.route("/admin/schedule/new", methods=["GET", "POST"])
+@admin_required
+def admin_schedule_new():
+    """Schedule a workout in a free slot. The day, time and slot type cannot be changed."""
+    now = rules.get_now()
+    day = read_date("date")
+    slot, start = None, None
+    if day:
+        slot, start = find_slot(day, request.values.get("time"), request.values.get("slot_type"))
+    if slot is None:
+        abort(404)
+    if start <= now:
+        set_message(TEXTS["messages"]["slot_passed"])
+        return show_week(day)
+
+    # A special workout needs a type first. chosen_type stays None for a regular one.
+    is_special = slot["slot_type"] == "SPECIAL"
+    types = db.get_types_with_trainers() if is_special else []
+    chosen_type = find_type(types)
+    type_number = chosen_type["special_workout_type_number"] if chosen_type else None
+
+    if request.method == "POST":
+        result = "bad_trainer"
+        if chosen_type or not is_special:
+            try:
+                result = db.schedule_workout(slot, start, type_number,
+                                             request.form.get("trainer_id", ""),
+                                             session["user_id"])
+            except db.DuplicateError:
+                result = "taken"  # another admin saved the same slot a moment ago
+        set_message(TEXTS["messages"][result])
+        if result == "bad_trainer":
+            return redirect(url_for("admin_schedule_new", date=day.isoformat(),
+                                    time=f"{start:%H:%M}", slot_type=slot["slot_type"],
+                                    type=type_number))
+        return show_week(day)
+
+    if (start, slot["slot_type"]) in db.get_taken_slots(day):
+        set_message(TEXTS["messages"]["taken"])
+        return show_week(day)
+    show_trainers = chosen_type is not None or not is_special
+    return render_template(
+        "admin_schedule_new.html", start=start, slot=slot, types=types,
+        chosen_type=chosen_type, is_special=is_special, show_trainers=show_trainers,
+        trainers=db.get_available_trainers(type_number) if show_trainers else [])
+
+
+def find_workout(workout_number):
+    """A workout for the admin pages, or the 404 page."""
+    workout = db.get_workout(None, workout_number)
+    if workout is None:
+        abort(404)
+    return workout
+
+
+def show_workout(workout_number, result):
+    """Redirect to the details of a workout, with a message."""
+    set_message(TEXTS["messages"][result])
+    return redirect(url_for("admin_workout", workout_number=workout_number))
+
+
+@app.route("/admin/workouts/<int:workout_number>")
+@admin_required
+def admin_workout(workout_number):
+    """Details of one workout and everyone who registered for it."""
+    now = rules.get_now()
+    workout = find_workout(workout_number)
+    return render_template("admin_workout.html", workout=workout, now=now,
+                           started=workout["start"] <= now,
+                           staff=db.get_workout_staff(workout_number),
+                           participants=db.get_participants(workout_number))
+
+
+@app.route("/admin/workouts/<int:workout_number>/trainer", methods=["GET", "POST"])
+@admin_required
+def admin_replace_trainer(workout_number):
+    """Choose another trainer for a workout that has not started."""
+    now = rules.get_now()
+    workout = find_workout(workout_number)
+    if workout["start"] <= now:
+        return show_workout(workout_number, "workout_started")
+    if request.method == "POST":
+        result = db.replace_trainer(workout_number, request.form.get("trainer_id", ""),
+                                    session["user_id"], now)
+        if result == "bad_trainer":
+            set_message(TEXTS["messages"][result])
+            return redirect(url_for("admin_replace_trainer", workout_number=workout_number))
+        return show_workout(workout_number, result)
+
+    current = db.get_workout_staff(workout_number)["trainer_id"]
+    others = [t for t in db.get_available_trainers(workout["type_number"])
+              if t["trainer_id"] != current]
+    return render_template("admin_replace_trainer.html", workout=workout, trainers=others)
+
+
+@app.route("/admin/workouts/<int:workout_number>/type", methods=["GET", "POST"])
+@admin_required
+def admin_change_type(workout_number):
+    """Change the special type, together with the trainer. Only without active registrations."""
+    now = rules.get_now()
+    workout = find_workout(workout_number)
+    if workout["slot_type"] != "SPECIAL":
+        abort(404)
+    if workout["start"] <= now:
+        return show_workout(workout_number, "workout_started")
+    if workout["registered"] > 0:
+        return show_workout(workout_number, "has_active")
+
+    types = [t for t in db.get_types_with_trainers()
+             if t["special_workout_type_number"] != workout["type_number"]]
+    chosen_type = find_type(types)
+    type_number = chosen_type["special_workout_type_number"] if chosen_type else None
+    if request.method == "POST":
+        result = "bad_trainer"
+        if chosen_type:
+            result = db.change_workout_type(workout_number, type_number,
+                                            request.form.get("trainer_id", ""),
+                                            session["user_id"], now)
+        if result == "bad_trainer":
+            set_message(TEXTS["messages"][result])
+            return redirect(url_for("admin_change_type", workout_number=workout_number,
+                                    type=type_number))
+        return show_workout(workout_number, result)
+    return render_template(
+        "admin_change_type.html", workout=workout, types=types, chosen_type=chosen_type,
+        current_trainer=db.get_workout_staff(workout_number)["trainer_id"],
+        trainers=db.get_available_trainers(type_number) if chosen_type else [])
+
+
+# ---------------------------------------------------------------------------
+# Admin: trainers
+# ---------------------------------------------------------------------------
+
+def read_trainer_form():
+    """The submitted trainer details, and the numbers of the checked types that exist."""
+    values = {name: request.form.get(name, "").strip()
+              for name in ["trainer_id", "full_name", "phone_number", "birth_date"]}
+    checked = request.form.getlist("types")
+    numbers = {t["special_workout_type_number"] for t in db.get_special_workout_types()
+               if str(t["special_workout_type_number"]) in checked}
+    return values, numbers
+
+
+def validate_trainer(values):
+    """Errors for the details that can be edited: name, phone and birth date."""
+    messages = TEXTS["register"]["errors"]
+    errors = {}
+    if len(values["full_name"]) > MAX_LENGTHS["full_name"]:
+        errors["full_name"] = messages["too_long"].format(count=MAX_LENGTHS["full_name"])
+    if format_phone(values["phone_number"]) is None:
+        errors["phone_number"] = messages["phone_number"]
+    if not is_past_date(values["birth_date"]):
+        errors["birth_date"] = messages["birth_date"]
+    for name in ["full_name", "phone_number", "birth_date"]:
+        if values[name] == "":
+            errors[name] = messages["required"]
+    return errors
+
+
+@app.route("/admin/trainers")
+@admin_required
+def admin_trainers():
+    """Two tabs: active trainers, and removed ones."""
+    trainers = db.get_trainers(rules.get_now())
+    active = [t for t in trainers if t["removal_date"] is None]
+    removed = [t for t in trainers if t["removal_date"] is not None]
+    tab = "removed" if request.args.get("tab") == "removed" else "active"
+    return render_template("admin_trainers.html", tab=tab, active_count=len(active),
+                           removed_count=len(removed),
+                           trainers=removed if tab == "removed" else active)
+
+
+@app.route("/admin/trainers/new", methods=["GET", "POST"])
+@admin_required
+def admin_trainer_new():
+    """Add a trainer with certifications."""
+    values, numbers, errors = {}, set(), {}
+    if request.method == "POST":
+        values, numbers = read_trainer_form()
+        errors = validate_trainer(values)
+        if not re.fullmatch(r"[0-9]{9}", values["trainer_id"]):
+            errors["trainer_id"] = TEXTS["register"]["errors"]["id_number"]
+        elif db.get_trainer(values["trainer_id"]):
+            errors["trainer_id"] = TEXTS["admin_trainer"]["id_exists"]
+        if not errors:
+            trainer = {**values, "phone_number": format_phone(values["phone_number"])}
+            try:
+                db.create_trainer(trainer, numbers)
+                set_message(TEXTS["messages"]["trainer_added"], name=values["full_name"])
+                return redirect(url_for("admin_trainers"))
+            except db.DuplicateError:
+                errors["trainer_id"] = TEXTS["admin_trainer"]["id_exists"]
+    return render_template("admin_trainer.html", trainer=None, values=values, errors=errors,
+                           certified=numbers, locked={},
+                           types=db.get_special_workout_types())
+
+
+@app.route("/admin/trainers/<trainer_id>", methods=["GET", "POST"])
+@admin_required
+def admin_trainer(trainer_id):
+    """Edit a trainer. A removed trainer is view only."""
+    now = rules.get_now()
+    trainer = db.get_trainer(trainer_id)
+    if trainer is None:
+        abort(404)
+    values = {**trainer, "birth_date": trainer["birth_date"].isoformat()}
+    held = db.get_certifications(trainer_id)
+    certified, errors = held, {}
+
+    if request.method == "POST" and trainer["removal_date"] is None:
+        values, certified = read_trainer_form()
+        errors = validate_trainer(values)
+        if not errors:
+            details = {**values, "trainer_id": trainer_id,
+                       "phone_number": format_phone(values["phone_number"])}
+            result = db.update_trainer(details, certified, now)
+            set_message(TEXTS["messages"]["trainer_" + result])
+            if result == "saved":
+                return redirect(url_for("admin_trainers"))
+            return redirect(url_for("admin_trainer", trainer_id=trainer_id))
+
+    # Certifications that cannot be removed now: type number -> its future workouts.
+    locked = {}
+    for workout in db.get_future_workouts(trainer_id, now):
+        if workout["type_number"] in held:
+            locked.setdefault(workout["type_number"], []).append(workout)
+    return render_template("admin_trainer.html", trainer=trainer, values=values,
+                           errors=errors, certified=certified, locked=locked,
+                           types=db.get_special_workout_types())
+
+
+@app.route("/admin/trainers/<trainer_id>/remove", methods=["GET", "POST"])
+@admin_required
+def admin_trainer_remove(trainer_id):
+    """Confirmation page (GET), and marking the trainer as removed (POST)."""
+    now = rules.get_now()
+    trainer = db.get_trainer(trainer_id)
+    if trainer is None:
+        abort(404)
+    if trainer["removal_date"] is not None:
+        return redirect(url_for("admin_trainer", trainer_id=trainer_id))
+    if request.method == "POST":
+        db.remove_trainer(trainer_id, now.date())
+        set_message(TEXTS["messages"]["trainer_was_removed"], name=trainer["full_name"])
+        return redirect(url_for("admin_trainers", tab="removed"))
+    return render_template("admin_trainer_remove.html", trainer=trainer,
+                           workouts=db.get_future_workouts(trainer_id, now))
+
+
+# ---------------------------------------------------------------------------
+# Admin: special types and plan prices
+# ---------------------------------------------------------------------------
+
+def read_price(text):
+    """A price above 0 with up to two decimals, or None."""
+    text = text.strip()
+    if not re.fullmatch(r"[0-9]{1,6}(\.[0-9]{1,2})?", text) or Decimal(text) == 0:
+        return None
+    return Decimal(text)
+
+
+def read_whole_number(text, low, high):
+    """A whole number between low and high, or None."""
+    text = text.strip()
+    if not re.fullmatch(r"[0-9]{1,3}", text) or not low <= int(text) <= high:
+        return None
+    return int(text)
+
+
+@app.route("/admin/types")
+@admin_required
+def admin_types():
+    """All special types."""
+    return render_template("admin_types.html", types=db.get_special_workout_types())
+
+
+def save_type_form(type_number):
+    """Check and save the type form (type_number is None for a new type). Returns errors."""
+    messages = TEXTS["admin_type"]["errors"]
+    name = request.form.get("workout_name", "").strip()
+    difficulty = read_whole_number(request.form.get("difficulty_level", ""), 1, 5)
+    places = read_whole_number(request.form.get("max_participants", ""), 1, 20)
+    price = read_price(request.form.get("registration_fee", ""))
+
+    errors = {}
+    if not name:
+        errors["workout_name"] = TEXTS["register"]["errors"]["required"]
+    elif len(name) > 50:
+        errors["workout_name"] = TEXTS["register"]["errors"]["too_long"].format(count=50)
+    if difficulty is None:
+        errors["difficulty_level"] = messages["difficulty_level"]
+    if places is None:
+        errors["max_participants"] = messages["max_participants"]
+    if price is None:
+        errors["registration_fee"] = messages["price"]
+    if errors:
+        return errors
+
+    try:
+        if type_number is None:
+            db.create_special_type(name, difficulty, places, price)
+        else:
+            lowest = db.update_special_type(type_number, name, difficulty, places, price,
+                                            rules.get_now())
+            if lowest:
+                errors["max_participants"] = messages["too_low"].format(count=lowest)
+    except db.DuplicateError:
+        errors["workout_name"] = messages["name_exists"]
+    return errors
+
+
+@app.route("/admin/types/new", methods=["GET", "POST"])
+@admin_required
+def admin_type_new():
+    """Add a special type."""
+    errors = {}
+    if request.method == "POST":
+        errors = save_type_form(None)
+        if not errors:
+            set_message(TEXTS["messages"]["type_added"])
+            return redirect(url_for("admin_types"))
+    return render_template("admin_type.html", special_type=None, values=request.form,
+                           errors=errors)
+
+
+@app.route("/admin/types/<int:type_number>", methods=["GET", "POST"])
+@admin_required
+def admin_type(type_number):
+    """Edit a special type. A new price is only for new registrations."""
+    special_type = db.get_special_type(type_number)
+    if special_type is None:
+        abort(404)
+    values, errors = special_type, {}
+    if request.method == "POST":
+        values, errors = request.form, save_type_form(type_number)
+        if not errors:
+            set_message(TEXTS["messages"]["type_saved"])
+            return redirect(url_for("admin_types"))
+    return render_template("admin_type.html", special_type=special_type, values=values,
+                           errors=errors)
+
+
+@app.route("/admin/plans")
+@admin_required
+def admin_plans():
+    """The plans. Only the price can be changed."""
+    return render_template("admin_plans.html", plans=db.get_subscription_plans(),
+                           error_plan=None, value="")
+
+
+@app.route("/admin/plans/<subscription_type>", methods=["GET", "POST"])
+@admin_required
+def admin_plan_price(subscription_type):
+    """Save a new price for one plan."""
+    plan = db.get_plan(subscription_type)
+    if plan is None:
+        abort(404)
+    if request.method == "GET":  # for example, after changing the theme on an error page
+        return redirect(url_for("admin_plans"))
+    value = request.form.get("price", "")
+    price = read_price(value)
+    if price is None:
+        return render_template("admin_plans.html", plans=db.get_subscription_plans(),
+                               error_plan=plan["subscription_type"], value=value)
+    db.update_plan_price(plan["subscription_type"], price)
+    set_message(TEXTS["messages"]["plan_saved"], price=format_price(price))
+    return redirect(url_for("admin_plans"))
 
 
 if __name__ == "__main__":

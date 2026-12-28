@@ -1,0 +1,54 @@
+{# Approved trainees: tabs with counts, search by name, and pages. #}
+{% extends "admin_base.html" %}
+{% import "_admin.html" as ui with context %}
+{% set a = t.admin_trainees %}
+
+{% block title %}{{ a.page_title }}{% endblock %}
+
+{% block admin_content %}
+<h1>{{ a.title }}</h1>
+<div class="admin-head">
+    <nav class="tabs" aria-label="{{ a.title }}">
+        {% for name, count in counts.items() %}
+        <a class="tab" href="{{ url_for('admin_trainees', tab=name, search=search or None) }}"{% if tab == name %} aria-current="true"{% endif %}>{{ a.tab.format(name=a.tabs[name], count=count) }}</a>
+        {% endfor %}
+    </nav>
+    <form class="search-form" method="get" action="{{ url_for('admin_trainees') }}">
+        <input type="hidden" name="tab" value="{{ tab }}">
+        <div class="field"><input type="search" name="search" value="{{ search }}" placeholder="{{ a.search }}" aria-label="{{ a.search }}"></div>
+        <button type="submit" class="btn btn-primary">{{ a.submit }}</button>
+        {% if search %}<a class="plain-link" href="{{ url_for('admin_trainees', tab=tab) }}">{{ a.clear_search }}</a>{% endif %}
+    </form>
+</div>
+<section class="card">
+    {% if trainees %}
+    <div class="table-scroll" tabindex="0" role="region" aria-label="{{ t.admin.scroll_label }}">
+    <table class="admin-table">
+        <thead><tr>
+            <th scope="col">{{ t.admin.full_name }}</th><th scope="col">{{ a.status }}</th><th scope="col">{{ a.plan }}</th>
+            <th scope="col">{{ a.end_date }}</th><th scope="col">{{ t.admin.phone }}</th><th scope="col">{{ t.admin.email }}</th>
+        </tr></thead>
+        <tbody>
+            {% for trainee in trainees %}
+            <tr>
+                <td><a class="plain-link" href="{{ url_for('admin_trainee', trainee_id=trainee.trainee_id) }}">{{ trainee.full_name }}</a></td>
+                <td><span class="tag tag-small{% if trainee.state != 'valid' %} tag-outline{% endif %}">{{ t.subscription.status[trainee.state] }}</span></td>
+                <td>{% if trainee.last_type %}{{ t.prices.plan_names.get(trainee.last_type, trainee.last_type) }}{% else %}{{ a.never }}{% endif %}</td>
+                <td>{% if trainee.last_end_date %}{{ trainee.last_end_date | full_date }}{% endif %}</td>
+                <td>{{ ui.phone(trainee.phone_number) }}</td>
+                <td><a href="mailto:{{ trainee.email }}"><bdi>{{ trainee.email }}</bdi></a></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    {% else %}<p class="muted">{{ a.no_results }}</p>{% endif %}
+</section>
+{% if pages > 1 %}
+<nav class="pages" aria-label="{{ a.pages_label }}">
+    {% if page > 1 %}<a class="btn btn-outline" href="{{ url_for('admin_trainees', tab=tab, search=search or None, page=page - 1) }}">{{ a.previous }}</a>{% endif %}
+    <span>{{ a.page.format(page=page, pages=pages) }}</span>
+    {% if page < pages %}<a class="btn btn-outline" href="{{ url_for('admin_trainees', tab=tab, search=search or None, page=page + 1) }}">{{ a.next_page }}</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

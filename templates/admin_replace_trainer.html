@@ -1,0 +1,23 @@
+{# Choose another trainer for a future workout. #}
+{% extends "admin_base.html" %}
+{% import "_admin.html" as ui with context %}
+{% set r = t.admin_replace %}
+
+{% block title %}{{ r.page_title }}{% endblock %}
+
+{% block admin_content %}
+<h1>{{ r.title }}</h1>
+<section class="card narrow">
+    <h2>{{ workout | workout_name }}</h2>
+    <p>{{ t.workout.date_line.format(weekday=workout.workout_date | weekday, date=workout.workout_date | full_date) }}, {{ workout | hours }}<br>
+       {{ r.current.format(name=workout.trainer_name) }}</p>
+    {% if trainers %}
+    <p class="muted">{{ r.note }}</p>
+    <form method="post" action="{{ url_for('admin_replace_trainer', workout_number=workout.workout_number) }}">
+        {{ ui.trainer_radios(trainers) }}
+        <button type="submit" class="btn btn-primary">{{ r.submit }}</button>
+    </form>
+    {% else %}<p><strong>{{ r.none }}</strong></p>{% endif %}
+    <p><a class="plain-link" href="{{ url_for('admin_workout', workout_number=workout.workout_number) }}">{{ r.back }}</a></p>
+</section>
+{% endblock %}

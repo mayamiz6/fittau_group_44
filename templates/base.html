@@ -1,7 +1,7 @@
 {#
   Shared layout for every page: logo, navigation, display mode control, one-time message, footer.
   Direction and language come from the text dictionary (Hebrew, RTL by default).
-  Pages fill the "content" block.
+  Pages fill the "content" block. admin_base.html replaces the links, message and footer.
   No JavaScript: the display mode comes from a cookie and is set here on the server.
 #}
 {% from "_icons.html" import icon %}
@@ -18,7 +18,7 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <link rel="icon" href="{{ url_for('static', filename='img/fittau-logo.png') }}">
 </head>
-<body>
+<body class="{% block body_class %}{% endblock %}">
 <a class="skip-link" href="#main">{{ t.skip_to_content }}</a>
 
 {# Links of the top bar. Approved trainees get their own area, everyone else the marketing page. #}
@@ -47,9 +47,11 @@
         </a>
 
         {# Shown on wide screens only. The bottom bar replaces it on phones. #}
+        {% block top_nav %}
         <nav class="top-nav" aria-label="{{ t.nav.label }}">
             {{ nav_links("top-nav-link") }}
         </nav>
+        {% endblock %}
 
         {# Display mode: one form with three submit buttons. The server saves the choice
            in a cookie and sends the user back to this same page. #}
@@ -79,22 +81,11 @@
 </header>
 
 <main id="main">
-    {# One-time message from the server. The X is a link to this page, without the message. #}
-    {% set one_time = pop_message() %}
-    {% if one_time %}
-    <div class="container">
-        <div class="message-bar" role="status">
-            <div>
-                <p class="message-title">{{ one_time.title }}</p>
-                <p>{{ one_time.text }}</p>
-            </div>
-            <a class="message-close" href="{{ current_path }}" aria-label="{{ t.messages.close }}">{{ icon("close") }}</a>
-        </div>
-    </div>
-    {% endif %}
+    {% block message %}<div class="container">{% include "_message.html" %}</div>{% endblock %}
     {% block content %}{% endblock %}
 </main>
 
+{% block footer %}
 {# Footer: burgundy band. The logo keeps its light plate so its purple stays on a light background. #}
 <footer class="site-footer band-strong">
     <div class="container footer-inner">
@@ -112,11 +103,14 @@
         <p class="muted footer-rights">{{ t.footer.rights.format(year=current_year) }}</p>
     </div>
 </footer>
+{% endblock %}
 
 {# Phone bottom bar: the links of the top bar. Guests also get login and register. #}
 <nav class="bottom-nav" aria-label="{{ t.nav.label }}">
+    {% block bottom_nav %}
     {{ nav_links("bottom-nav-link") }}
     {% if not user %}{{ guest_links("bottom-nav-link") }}{% endif %}
+    {% endblock %}
 </nav>
 
 </body>

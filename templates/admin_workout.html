@@ -1,0 +1,73 @@
+{# One workout: the participants, and side cards with the details, the trainer and the special type. #}
+{% extends "admin_base.html" %}
+{% import "_admin.html" as ui with context %}
+{% set w = workout %}
+{% set d = t.admin_workout %}
+
+{% block title %}{{ d.page_title }}{% endblock %}
+
+{% block admin_content %}
+<div class="admin-head">
+    <div>
+        <h1>{{ w | workout_name }}</h1>
+        <p class="muted">{{ t.workout.date_line.format(weekday=w.workout_date | weekday, date=w.workout_date | full_date) }}, {{ w | hours }}{% if started %}. {{ d.view_only }}{% endif %}</p>
+    </div>
+    <a class="btn btn-outline" href="{{ url_for('admin_schedule', week=rules.week_start(w.workout_date).isoformat()) }}">{{ d.to_week }}</a>
+</div>
+
+<div class="workout-columns">
+    <section class="card">
+        <h2>{{ d.participants }}</h2>
+        {% if participants %}
+        <div class="table-scroll" tabindex="0" role="region" aria-label="{{ t.admin.scroll_label }}">
+        <table class="admin-table">
+            <thead><tr><th scope="col">{{ t.admin.full_name }}</th><th scope="col">{{ t.admin.phone }}</th><th scope="col">{{ d.payment }}</th></tr></thead>
+            <tbody>
+                {% for p in participants %}
+                {% if p.registration_status == "ACTIVE" %}
+                <tr>
+                    <td><a class="plain-link" href="{{ url_for('admin_trainee', trainee_id=p.trainee_id) }}">{{ p.full_name }}</a></td>
+                    <td>{{ ui.phone(p.phone_number) }}</td>
+                    <td>{{ ui.payment(w.slot_type, p.amount_paid) }}</td>
+                </tr>
+                {% else %}
+                <tr class="is-canceled">
+                    <td><s>{{ p.full_name }}</s> <span class="tag tag-outline tag-small">{{ d.canceled }}</span></td>
+                    <td><s><bdi>{{ p.phone_number }}</bdi></s></td>
+                    <td><s>{{ ui.payment(w.slot_type, p.amount_paid) }}</s></td>
+                </tr>
+                {% endif %}
+                {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        {% else %}<p class="muted">{{ d.no_participants }}</p>{% endif %}
+    </section>
+
+    <div class="side-cards">
+        <section class="card">
+            <h2>{{ d.details }}</h2>
+            <dl class="details">
+                <div><dt>{{ d.when }}</dt><dd>{{ w.workout_date | full_date }}, {{ w | hours }}</dd></div>
+                <div><dt>{{ d.places }}</dt><dd>{{ ui.places(w) }}</dd></div>
+                <div><dt>{{ d.scheduled_by }}</dt><dd>{{ staff.admin_name }}</dd></div>
+            </dl>
+        </section>
+        <section class="card">
+            <h2>{{ d.trainer }}</h2>
+            <p><a class="plain-link" href="{{ url_for('admin_trainer', trainer_id=staff.trainer_id) }}">{{ w.trainer_name }}</a><br>{{ ui.phone(staff.trainer_phone) }}</p>
+            {% if staff.removal_date %}<p class="muted">{{ d.removed.format(date=staff.removal_date | full_date) }}</p>{% endif %}
+            {% if not started %}<a class="btn btn-outline" href="{{ url_for('admin_replace_trainer', workout_number=w.workout_number) }}">{{ d.replace }}</a>{% endif %}
+        </section>
+        {% if w.slot_type == "SPECIAL" %}
+        <section class="card">
+            <h2>{{ d.type }}</h2>
+            <p><strong>{{ w.workout_name }}</strong><br>{{ t.workout.difficulty.format(level=w.difficulty_level) }}, {{ w.registration_fee | price }}</p>
+            {% if started %}
+            {% elif w.registered %}<p class="muted">{{ d.locked_one if w.registered == 1 else d.locked_many.format(count=w.registered) }}</p>
+            {% else %}<a class="btn btn-outline" href="{{ url_for('admin_change_type', workout_number=w.workout_number) }}">{{ d.change_type }}</a>{% endif %}
+        </section>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

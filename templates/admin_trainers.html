@@ -1,0 +1,41 @@
+{# Trainers in two tabs: active and removed. #}
+{% extends "admin_base.html" %}
+{% import "_admin.html" as ui with context %}
+{% set a = t.admin_trainers %}
+
+{% block title %}{{ a.page_title }}{% endblock %}
+
+{% block admin_content %}
+<div class="admin-head">
+    <h1>{{ a.title }}</h1>
+    <a class="btn btn-primary" href="{{ url_for('admin_trainer_new') }}">{{ t.admin_home.add_trainer }}</a>
+</div>
+<nav class="tabs" aria-label="{{ a.title }}">
+    <a class="tab" href="{{ url_for('admin_trainers') }}"{% if tab == "active" %} aria-current="true"{% endif %}>{{ a.active.format(count=active_count) }}</a>
+    <a class="tab" href="{{ url_for('admin_trainers', tab='removed') }}"{% if tab == "removed" %} aria-current="true"{% endif %}>{{ a.removed.format(count=removed_count) }}</a>
+</nav>
+<section class="card">
+    {% if trainers %}
+    <div class="table-scroll" tabindex="0" role="region" aria-label="{{ t.admin.scroll_label }}">
+    <table class="admin-table">
+        <thead><tr>
+            <th scope="col">{{ t.admin.full_name }}</th><th scope="col">{{ t.admin.phone }}</th>
+            <th scope="col">{{ t.admin_home.certifications }}</th><th scope="col">{{ t.admin_home.future }}</th>
+            {% if tab == "removed" %}<th scope="col">{{ a.removal_date }}</th>{% endif %}
+        </tr></thead>
+        <tbody>
+            {% for trainer in trainers %}
+            <tr>
+                <td><a class="plain-link" href="{{ url_for('admin_trainer', trainer_id=trainer.trainer_id) }}">{{ trainer.full_name }}</a></td>
+                <td>{{ ui.phone(trainer.phone_number) }}</td>
+                <td>{{ trainer.certifications or t.admin.none }}</td>
+                <td>{{ trainer.future_workouts }}</td>
+                {% if tab == "removed" %}<td>{{ trainer.removal_date | full_date }}</td>{% endif %}
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    {% else %}<p class="muted">{{ a.no_removed if tab == "removed" else a.no_active }}</p>{% endif %}
+</section>
+{% endblock %}

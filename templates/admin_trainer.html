@@ -1,0 +1,71 @@
+{#
+  Add a trainer (trainer is None), edit one, or view a removed one.
+  A locked certification is shown checked and disabled. A disabled box is not sent
+  with the form, so a hidden field sends its number instead.
+#}
+{% extends "admin_base.html" %}
+{% from "_form.html" import field %}
+{% from "_icons.html" import icon %}
+{% import "_admin.html" as ui with context %}
+{% set a = t.admin_trainer %}
+{% set removed = trainer and trainer.removal_date %}
+
+{% block title %}{{ a.page_title }}{% endblock %}
+
+{% block admin_content %}
+<h1>{{ trainer.full_name if trainer else a.new_title }}</h1>
+{% if removed %}
+<section class="card narrow">
+    <p><strong>{{ a.removed_note.format(date=trainer.removal_date | full_date) }}</strong></p>
+    <dl class="details">
+        <div><dt>{{ a.trainer_id }}</dt><dd>{{ trainer.trainer_id }}</dd></div>
+        <div><dt>{{ t.admin.phone }}</dt><dd>{{ ui.phone(trainer.phone_number) }}</dd></div>
+        <div><dt>{{ t.register.birth_date }}</dt><dd>{{ trainer.birth_date | full_date }}</dd></div>
+        <div><dt>{{ t.admin_home.certifications }}</dt><dd>
+            {%- for type in types if type.special_workout_type_number in certified %}{{ type.workout_name }}{% if not loop.last %}, {% endif %}{% else %}{{ a.no_certifications }}{% endfor -%}
+        </dd></div>
+    </dl>
+</section>
+{% else %}
+<form class="card narrow" method="post" novalidate
+      action="{{ url_for('admin_trainer', trainer_id=trainer.trainer_id) if trainer else url_for('admin_trainer_new') }}">
+    <div class="form-row row-2">
+        {{ field("full_name", t.admin.full_name, values.full_name, errors.full_name) }}
+        {% if trainer %}
+        <div class="field">
+            <p class="fixed-label">{{ a.trainer_id }}</p>
+            <p class="fixed-value"><strong>{{ trainer.trainer_id }}</strong><br><small>{{ a.id_fixed }}</small></p>
+        </div>
+        {% else %}
+        {{ field("trainer_id", a.trainer_id, values.trainer_id, errors.trainer_id, hint=t.register.id_number_hint, inputmode="numeric") }}
+        {% endif %}
+    </div>
+    <div class="form-row row-2">
+        {{ field("phone_number", t.admin.phone, values.phone_number, errors.phone_number, type="tel", hint=t.register.phone_number_hint) }}
+        {{ field("birth_date", t.register.birth_date, values.birth_date, errors.birth_date, type="date") }}
+    </div>
+    <fieldset class="radio-list">
+        <legend>{{ a.certifications }}</legend>
+        {% for type in types %}
+        {% set number = type.special_workout_type_number %}
+        <label class="radio-row">
+            <input type="checkbox" name="types" value="{{ number }}"{% if number in certified or number in locked %} checked{% endif %}{% if number in locked %} disabled{% endif %}>
+            <span>{{ type.workout_name }}</span>
+        </label>
+        {% if number in locked %}
+        <div class="locked-note">
+            <input type="hidden" name="types" value="{{ number }}">
+            <p>{{ icon("lock") }}{{ a.locked }}</p>
+            {{ ui.replace_list(locked[number]) }}
+        </div>
+        {% endif %}
+        {% endfor %}
+    </fieldset>
+    <div class="actions">
+        <button type="submit" class="btn btn-primary">{{ t.admin.save if trainer else a.submit_new }}</button>
+        {% if trainer %}<a class="btn btn-outline" href="{{ url_for('admin_trainer_remove', trainer_id=trainer.trainer_id) }}">{{ a.remove }}</a>{% endif %}
+    </div>
+</form>
+{% endif %}
+<p><a class="plain-link" href="{{ url_for('admin_trainers', tab='removed' if removed else None) }}">{{ t.admin.back }}</a></p>
+{% endblock %}

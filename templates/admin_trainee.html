@@ -1,0 +1,88 @@
+{# Everything about one trainee. View only. #}
+{% extends "admin_base.html" %}
+{% import "_admin.html" as ui with context %}
+{% import "_workout.html" as workout_ui with context %}
+{% set a = t.admin_trainee %}
+{% set s = t.subscription %}
+
+{% block title %}{{ a.page_title }}{% endblock %}
+
+{% block admin_content %}
+<div class="admin-head">
+    <h1>{{ trainee.full_name }}</h1>
+    <a class="btn btn-outline" href="{{ url_for('admin_trainees') }}">{{ t.admin.back }}</a>
+</div>
+<div class="plan-cards">
+    <section class="card">
+        <h2>{{ a.personal }}</h2>
+        <dl class="details">
+            <div><dt>{{ t.register.id_number }}</dt><dd>{{ trainee.trainee_id }}</dd></div>
+            <div><dt>{{ t.admin.phone }}</dt><dd>{{ ui.phone(trainee.phone_number) }}</dd></div>
+            <div><dt>{{ t.admin.email }}</dt><dd><a class="long-text" href="mailto:{{ trainee.email }}"><bdi>{{ trainee.email }}</bdi></a></dd></div>
+            <div><dt>{{ t.register.birth_date }}</dt><dd>{{ trainee.birth_date | full_date }}</dd></div>
+            <div><dt>{{ a.address }}</dt><dd>{{ a.address_line.format(street=trainee.street, number=trainee.house_number, city=trainee.city) }}</dd></div>
+            <div><dt>{{ a.registered_on }}</dt><dd>{{ trainee.system_registration_date | full_date }}</dd></div>
+        </dl>
+    </section>
+    <section class="card">
+        <h2>{{ t.nav.subscription }}</h2>
+        <p><span class="tag{% if state != 'valid' %} tag-outline{% endif %}">{{ s.status[state] }}</span></p>
+        <dl class="details">
+            <div><dt>{{ s.plan }}</dt><dd>{% if trainee.last_type %}{{ t.prices.plan_names.get(trainee.last_type, trainee.last_type) }}{% else %}{{ s.never }}{% endif %}</dd></div>
+            {% if trainee.last_end_date %}<div><dt>{{ s.end_date }}</dt><dd>{{ trainee.last_end_date | full_date }}</dd></div>{% endif %}
+            <div><dt>{{ s.health }}</dt><dd>{{ s.health_signed if trainee.health_declaration else s.health_missing }}</dd></div>
+        </dl>
+    </section>
+</div>
+
+<section class="card">
+    <h2>{{ s.history }}</h2>
+    {% if purchases %}
+    <div class="table-scroll" tabindex="0" role="region" aria-label="{{ t.admin.scroll_label }}">
+    <table class="admin-table">
+        <thead><tr>
+            <th scope="col">{{ s.plan }}</th><th scope="col">{{ s.purchase_date }}</th><th scope="col">{{ s["from"] }}</th>
+            <th scope="col">{{ s.to }}</th><th scope="col">{{ s.paid }}</th>
+        </tr></thead>
+        <tbody>
+            {% for p in purchases %}
+            <tr>
+                <td>{{ t.prices.plan_names.get(p.subscription_type, p.subscription_type) }}</td><td>{{ p.purchase_date | full_date }}</td>
+                <td>{{ p.subscription_start_date | full_date }}</td><td>{{ p.subscription_end_date | full_date }}</td><td>{{ p.amount_paid | price }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    {% else %}<p class="muted">{{ a.no_purchases }}</p>{% endif %}
+</section>
+
+<section class="card">
+    <h2>{{ a.registrations }}</h2>
+    <nav class="tabs" aria-label="{{ a.registrations }}">
+        <a class="tab" href="{{ url_for('admin_trainee', trainee_id=trainee.trainee_id) }}"{% if tab == "upcoming" %} aria-current="true"{% endif %}>{{ t.my_registrations.upcoming.format(count=upcoming_count) }}</a>
+        <a class="tab" href="{{ url_for('admin_trainee', trainee_id=trainee.trainee_id, tab='history') }}"{% if tab == "history" %} aria-current="true"{% endif %}>{{ a.history.format(count=history_count) }}</a>
+    </nav>
+    {% if rows %}
+    <div class="table-scroll" tabindex="0" role="region" aria-label="{{ t.admin.scroll_label }}">
+    <table class="admin-table">
+        <thead><tr>
+            <th scope="col">{{ a.date }}</th><th scope="col">{{ t.admin_home.workout }}</th><th scope="col">{{ t.admin_home.trainer }}</th>
+            <th scope="col">{{ t.admin_workout.payment }}</th>{% if tab == "history" %}<th scope="col">{{ t.admin_home.status }}</th>{% endif %}
+        </tr></thead>
+        <tbody>
+            {% for r in rows %}
+            <tr>
+                <td>{{ r.workout_date | full_date }}, {{ r | hours }}</td>
+                <td><a class="plain-link" href="{{ url_for('admin_workout', workout_number=r.workout_number) }}">{{ r | workout_name }}</a></td>
+                <td>{{ r.trainer_name }}</td>
+                <td>{{ workout_ui.my_cost(r) }}</td>
+                {% if tab == "history" %}<td>{{ t.my_registrations.states[r.state] }}</td>{% endif %}
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    {% else %}<p class="muted">{{ a.no_history if tab == "history" else a.no_upcoming }}</p>{% endif %}
+</section>
+{% endblock %}

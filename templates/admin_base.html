@@ -1,0 +1,44 @@
+{#
+  Frame of every admin page: a "management" badge in the top bar, a side menu on the
+  right (bottom bar on phones), and no footer. Pages fill "admin_content".
+#}
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+
+{% block body_class %}admin-page{% endblock %}
+{% block top_nav %}<div class="top-nav"><span class="admin-badge">{{ t.admin.badge }}</span></div>{% endblock %}
+{% block message %}{% endblock %}
+{% block footer %}{% endblock %}
+
+{% block content %}
+{% macro menu_link(name, endpoint, icon_name) %}
+<a class="side-link" href="{{ url_for(endpoint) }}"{% if active_link == name %} aria-current="page"{% endif %}>
+    {{- icon(icon_name) }}<span>{{ t.admin[name] }}</span>
+    {%- if name == "pending" and pending_count %}<span class="side-count">{{ pending_count }}</span>{% endif -%}
+</a>
+{% endmacro %}
+<div class="admin-frame">
+    <nav class="side-menu" aria-label="{{ t.admin.menu_label }}">
+        {{ menu_link("home", "admin_home", "home") }}
+        {{ menu_link("schedule", "admin_schedule", "calendar") }}
+        {{ menu_link("pending", "admin_pending", "user-plus") }}
+        {{ menu_link("trainees", "admin_trainees", "users") }}
+        {{ menu_link("reports", "admin_reports", "chart") }}
+        <p class="side-heading">{{ t.admin.settings }}</p>
+        {{ menu_link("trainers", "admin_trainers", "dumbbell") }}
+        {{ menu_link("types", "admin_types", "sparkle") }}
+        {{ menu_link("plans", "admin_plans", "tag") }}
+    </nav>
+    <div class="admin-main">
+        {% include "_message.html" %}
+        {% block admin_content %}{% endblock %}
+    </div>
+</div>
+{% endblock %}
+
+{% block bottom_nav %}
+{% for name, endpoint, text, icon_name in [("home", "admin_home", t.admin.home, "home"), ("schedule", "admin_schedule", t.admin.schedule_short, "calendar"), ("pending", "admin_pending", t.admin.pending_short, "user-plus"), ("trainees", "admin_trainees", t.admin.trainees, "users"), ("reports", "admin_reports", t.admin.reports, "chart")] %}
+<a class="bottom-nav-link" href="{{ url_for(endpoint) }}"{% if active_link == name %} aria-current="page"{% endif %}>
+    {{- icon(icon_name) }}<span>{{ text }}{% if name == "pending" and pending_count %} ({{ pending_count }}){% endif %}</span></a>
+{% endfor %}
+{% endblock %}

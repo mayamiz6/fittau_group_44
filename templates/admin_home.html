@@ -1,0 +1,106 @@
+{# Admin home: actions, four linked numbers, today's workouts, schedule status, active trainers. #}
+{% extends "admin_base.html" %}
+{% import "_admin.html" as ui with context %}
+{% set h = t.admin_home %}
+
+{% block title %}{{ h.page_title }}{% endblock %}
+
+{% block admin_content %}
+<div class="admin-head">
+    <h1>{{ h.title }}</h1>
+    <div class="head-actions">
+        <a class="btn btn-outline" href="{{ url_for('admin_trainer_new') }}">{{ h.add_trainer }}</a>
+        <a class="btn btn-primary" href="{{ url_for('admin_schedule', week=free_week.isoformat()) }}">{{ h.schedule_workout }}</a>
+    </div>
+</div>
+
+{# On phones there is no side menu, so the settings are linked from here. #}
+<nav class="settings-links" aria-label="{{ t.admin.settings }}">
+    <a class="btn btn-outline" href="{{ url_for('admin_trainers') }}">{{ t.admin.trainers }}</a>
+    <a class="btn btn-outline" href="{{ url_for('admin_types') }}">{{ t.admin.types }}</a>
+    <a class="btn btn-outline" href="{{ url_for('admin_plans') }}">{{ t.admin.plans }}</a>
+</nav>
+
+<div class="tiles">
+    <a class="card tile" href="{{ url_for('admin_pending') }}">
+        <span>{{ h.pending }}</span>
+        <strong>{{ pending_count }}</strong>
+    </a>
+    <a class="card tile" href="{{ url_for('admin_trainees', tab='active') }}">
+        <span>{{ h.active }}</span>
+        <strong>{{ active_count }}</strong>
+        <small>{{ h.inactive.format(count=inactive_count) }}</small>
+    </a>
+    <a class="card tile" href="{{ url_for('admin_reports') }}">
+        <span>{{ h.income }}</span>
+        <strong>{{ (subscription_income + special_income) | price }}</strong>
+        <small>{{ h.income_split.format(subscriptions=subscription_income | price, special=special_income | price) }}</small>
+    </a>
+    <a class="card tile" href="{{ url_for('admin_schedule') }}">
+        <span>{{ h.occupancy }}</span>
+        <strong>{% if occupancy is none %}{{ h.no_data }}{% else %}{{ occupancy }}%{% endif %}</strong>
+        <small>{{ h.occupancy_note }}</small>
+    </a>
+</div>
+
+<div class="home-columns">
+    <section class="card">
+        <h2>{{ h.today }}</h2>
+        {% if today_workouts %}
+        <div class="table-scroll" tabindex="0" role="region" aria-label="{{ t.admin.scroll_label }}">
+        <table class="admin-table">
+            <thead><tr>
+                <th scope="col">{{ h.time }}</th><th scope="col">{{ h.workout }}</th><th scope="col">{{ h.trainer }}</th>
+                <th scope="col">{{ h.registered }}</th><th scope="col">{{ h.status }}</th>
+            </tr></thead>
+            <tbody>
+                {% for w in today_workouts %}
+                <tr>
+                    <td>{{ w | hours }}</td>
+                    <td><strong>{{ ui.short_name(w) }}</strong></td>
+                    <td>{{ w.trainer_name }}</td>
+                    <td>{{ ui.places(w) }}</td>
+                    <td>{% if w.end <= now %}{{ t.admin.done }}{% else %}<a class="plain-link" href="{{ url_for('admin_workout', workout_number=w.workout_number) }}">{{ t.admin.details }}</a>{% endif %}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        {% else %}<p class="muted">{{ h.today_empty }}</p>{% endif %}
+    </section>
+
+    <section class="card band-strong">
+        <h2>{{ h.planning }}</h2>
+        {% if scheduled_until %}
+        <p>{{ h.until }}</p>
+        <p class="big-date">{{ scheduled_until | full_date }}</p>
+        {% else %}
+        <p class="big-date">{{ h.until_none }}</p>
+        {% endif %}
+        <p>{% if next_week_free == 0 %}{{ h.next_week_none }}{% elif next_week_free == 1 %}{{ h.next_week_one }}{% else %}{{ h.next_week_many.format(count=next_week_free) }}{% endif %}</p>
+        <a class="plain-link" href="{{ url_for('admin_schedule', week=next_sunday.isoformat()) }}">{{ h.to_next_week }}</a>
+    </section>
+</div>
+
+<section class="card">
+    <h2>{{ h.trainers }}</h2>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="{{ t.admin.scroll_label }}">
+    <table class="admin-table">
+        <thead><tr>
+            <th scope="col">{{ t.admin.full_name }}</th><th scope="col">{{ t.admin.phone }}</th>
+            <th scope="col">{{ h.certifications }}</th><th scope="col">{{ h.future }}</th>
+        </tr></thead>
+        <tbody>
+            {% for trainer in trainers %}
+            <tr>
+                <td><a class="plain-link" href="{{ url_for('admin_trainer', trainer_id=trainer.trainer_id) }}">{{ trainer.full_name }}</a></td>
+                <td>{{ ui.phone(trainer.phone_number) }}</td>
+                <td>{{ trainer.certifications or t.admin.none }}</td>
+                <td>{{ trainer.future_workouts }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+</section>
+{% endblock %}

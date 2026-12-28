@@ -1,0 +1,30 @@
+{# Change the type of a special workout together with its trainer: first a type (links), then a trainer. #}
+{% extends "admin_base.html" %}
+{% import "_admin.html" as ui with context %}
+{% set c = t.admin_change_type %}
+
+{% block title %}{{ c.page_title }}{% endblock %}
+
+{% block admin_content %}
+<h1>{{ c.title }}</h1>
+<section class="card narrow">
+    <p>{{ t.workout.date_line.format(weekday=workout.workout_date | weekday, date=workout.workout_date | full_date) }}, {{ workout | hours }}<br>
+       {{ c.current.format(name=workout.workout_name) }}, {{ workout.trainer_name }}</p>
+    {% if types %}
+    <h2>{{ t.admin.choose_type }}</h2>
+    <div class="type-tiles">
+        {% for type in types %}
+        {{ ui.type_tile(type, url_for("admin_change_type", workout_number=workout.workout_number, type=type.special_workout_type_number), type == chosen_type) }}
+        {% endfor %}
+    </div>
+    {% else %}<p><strong>{{ c.none }}</strong></p>{% endif %}
+    {% if chosen_type %}
+    <form method="post" action="{{ url_for('admin_change_type', workout_number=workout.workout_number) }}">
+        <input type="hidden" name="type" value="{{ chosen_type.special_workout_type_number }}">
+        {{ ui.trainer_radios(trainers, current_trainer) }}
+        <button type="submit" class="btn btn-primary">{{ c.submit }}</button>
+    </form>
+    {% endif %}
+    <p><a class="plain-link" href="{{ url_for('admin_workout', workout_number=workout.workout_number) }}">{{ t.admin_replace.back }}</a></p>
+</section>
+{% endblock %}

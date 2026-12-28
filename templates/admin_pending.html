@@ -1,53 +1,42 @@
-{# Admin approval: every PENDING trainee with an approve button. On phones each row becomes a card. #}
-{% extends "base.html" %}
+{# Trainees who wait for approval, the longest waiting first. There is no reject option. #}
+{% extends "admin_base.html" %}
+{% import "_admin.html" as ui with context %}
 {% set a = t.admin_pending %}
 
 {% block title %}{{ a.page_title }}{% endblock %}
 
-{% block content %}
-<section class="page-section">
-    <div class="container">
-        <h1 class="page-title">{{ a.title }}</h1>
-        {% if trainees %}
-        <p class="auth-subtitle">{% if trainees | length == 1 %}{{ a.count_one }}{% else %}{{ a.count_many.format(count=trainees | length) }}{% endif %}</p>
-        {% endif %}
-
-        <div class="panel">
-            {% if trainees %}
-            <table class="data-table">
-                <thead>
-                    <tr>
-                        <th scope="col">{{ a.full_name }}</th>
-                        <th scope="col">{{ a.phone }}</th>
-                        <th scope="col">{{ a.email }}</th>
-                        <th scope="col">{{ a.date }}</th>
-                        <th scope="col">{{ a.health }}</th>
-                        <th scope="col">{{ a.action }}</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for trainee in trainees %}
-                    <tr>
-                        {# data-label is the column name shown on phones (see style.css). #}
-                        <td data-label="{{ a.full_name }}"><strong>{{ trainee.full_name }}</strong></td>
-                        <td data-label="{{ a.phone }}"><bdi>{{ trainee.phone_number }}</bdi></td>
-                        <td data-label="{{ a.email }}"><bdi class="long-text">{{ trainee.email }}</bdi></td>
-                        <td data-label="{{ a.date }}">{{ trainee.system_registration_date.strftime("%d.%m.%Y") }}</td>
-                        <td data-label="{{ a.health }}">{{ a.health_signed if trainee.health_declaration else a.health_missing }}</td>
-                        <td>
-                            <form method="post" action="{{ url_for('approve', trainee_id=trainee.trainee_id) }}">
-                                <button type="submit" class="btn btn-primary"
-                                        aria-label="{{ a.approve_label.format(name=trainee.full_name) }}">{{ a.approve }}</button>
-                            </form>
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-            {% else %}
-            <p class="empty-state">{{ a.empty }}</p>
-            {% endif %}
-        </div>
+{% block admin_content %}
+<h1>{{ a.title }}</h1>
+{% if trainees %}
+<p class="muted">{% if trainees | length == 1 %}{{ a.count_one }}{% else %}{{ a.count_many.format(count=trainees | length) }}{% endif %}</p>
+{% endif %}
+<section class="card">
+    {% if trainees %}
+    <div class="table-scroll" tabindex="0" role="region" aria-label="{{ t.admin.scroll_label }}">
+    <table class="admin-table">
+        <thead><tr>
+            <th scope="col">{{ a.full_name }}</th><th scope="col">{{ a.phone }}</th><th scope="col">{{ a.email }}</th>
+            <th scope="col">{{ a.date }}</th><th scope="col">{{ a.health }}</th><th scope="col">{{ a.action }}</th>
+        </tr></thead>
+        <tbody>
+            {% for trainee in trainees %}
+            <tr>
+                <td><strong>{{ trainee.full_name }}</strong></td>
+                <td>{{ ui.phone(trainee.phone_number) }}</td>
+                <td><a href="mailto:{{ trainee.email }}"><bdi>{{ trainee.email }}</bdi></a></td>
+                <td>{{ trainee.system_registration_date | full_date }}</td>
+                <td>{{ a.health_signed if trainee.health_declaration else a.health_missing }}</td>
+                <td>
+                    <form method="post" action="{{ url_for('approve', trainee_id=trainee.trainee_id) }}">
+                        <button type="submit" class="btn btn-primary"
+                                aria-label="{{ a.approve_label.format(name=trainee.full_name) }}">{{ a.approve }}</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
     </div>
+    {% else %}<p class="empty-state">{{ a.empty }}</p>{% endif %}
 </section>
 {% endblock %}

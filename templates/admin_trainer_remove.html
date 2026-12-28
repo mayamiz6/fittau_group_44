@@ -1,0 +1,22 @@
+{# Confirmation before removing a trainer, with the future workouts that will stay. #}
+{% extends "admin_base.html" %}
+{% import "_admin.html" as ui with context %}
+{% set r = t.admin_trainer_remove %}
+
+{% block title %}{{ r.page_title }}{% endblock %}
+
+{% block admin_content %}
+<h1>{{ r.title.format(name=trainer.full_name) }}</h1>
+<section class="card narrow">
+    <p>{{ r.note }}</p>
+    {% if workouts %}
+    <h2>{{ r.future.format(count=workouts | length) }}</h2>
+    <p class="muted">{{ r.future_note }}</p>
+    {{ ui.replace_list(workouts) }}
+    {% else %}<p class="muted">{{ r.no_future }}</p>{% endif %}
+    <form class="actions" method="post" action="{{ url_for('admin_trainer_remove', trainer_id=trainer.trainer_id) }}">
+        <button type="submit" class="btn btn-primary">{{ r.submit }}</button>
+        <a class="btn btn-outline" href="{{ url_for('admin_trainer', trainer_id=trainer.trainer_id) }}">{{ r.back }}</a>
+    </form>
+</section>
+{% endblock %}

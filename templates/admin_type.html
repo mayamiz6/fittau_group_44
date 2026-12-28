@@ -1,0 +1,24 @@
+{# Add or edit a special workout type. #}
+{% extends "admin_base.html" %}
+{% from "_form.html" import field %}
+{% set a = t.admin_type %}
+
+{% block title %}{{ a.page_title }}{% endblock %}
+
+{% block admin_content %}
+<h1>{{ special_type.workout_name if special_type else a.new_title }}</h1>
+<form class="card narrow" method="post" novalidate
+      action="{{ url_for('admin_type', type_number=special_type.special_workout_type_number) if special_type else url_for('admin_type_new') }}">
+    <div class="form-row row-2">
+        {{ field("workout_name", a.workout_name, values.workout_name, errors.workout_name) }}
+        {{ field("difficulty_level", a.difficulty_level, values.difficulty_level, errors.difficulty_level, inputmode="numeric") }}
+    </div>
+    <div class="form-row row-2">
+        {{ field("max_participants", a.max_participants, values.max_participants, errors.max_participants, inputmode="numeric") }}
+        {{ field("registration_fee", a.registration_fee, values.registration_fee, errors.registration_fee, inputmode="decimal") }}
+    </div>
+    <p class="muted">{{ a.price_note }}</p>
+    <button type="submit" class="btn btn-primary">{{ t.admin.save }}</button>
+</form>
+<p><a class="plain-link" href="{{ url_for('admin_types') }}">{{ t.admin.back }}</a></p>
+{% endblock %}

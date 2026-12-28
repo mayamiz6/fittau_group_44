@@ -1,0 +1,34 @@
+{# All special workout types. There is no delete. #}
+{% extends "admin_base.html" %}
+{% set a = t.admin_types %}
+
+{% block title %}{{ a.page_title }}{% endblock %}
+
+{% block admin_content %}
+<div class="admin-head">
+    <h1>{{ a.title }}</h1>
+    <a class="btn btn-primary" href="{{ url_for('admin_type_new') }}">{{ a.add }}</a>
+</div>
+<section class="card">
+    <div class="table-scroll" tabindex="0" role="region" aria-label="{{ t.admin.scroll_label }}">
+    <table class="admin-table">
+        <thead><tr>
+            <th scope="col">{{ t.admin_type.workout_name }}</th><th scope="col">{{ t.schedule.difficulty }}</th>
+            <th scope="col">{{ t.register_workout.places }}</th><th scope="col">{{ t.admin_workout.price }}</th>
+            <th scope="col">{{ t.admin_pending.action }}</th>
+        </tr></thead>
+        <tbody>
+            {% for type in types %}
+            <tr>
+                <td><strong>{{ type.workout_name }}</strong></td>
+                <td>{{ t.types.difficulty.format(level=type.difficulty_level) }}</td>
+                <td>{{ t.types.max_participants.format(count=type.max_participants) }}</td>
+                <td>{{ type.registration_fee | price }}</td>
+                <td><a class="plain-link" href="{{ url_for('admin_type', type_number=type.special_workout_type_number) }}">{{ t.admin.edit }}</a></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+</section>
+{% endblock %}

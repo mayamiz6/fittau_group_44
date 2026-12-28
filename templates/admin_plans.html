@@ -1,0 +1,29 @@
+{# Plan prices. The name and the duration are fixed. #}
+{% extends "admin_base.html" %}
+{% from "_icons.html" import icon %}
+{% set a = t.admin_plans %}
+
+{% block title %}{{ a.page_title }}{% endblock %}
+
+{% block admin_content %}
+<h1>{{ a.title }}</h1>
+<p class="muted">{{ a.note }}</p>
+<div class="plan-cards">
+    {% for plan in plans %}
+    {% set code = plan.subscription_type %}
+    {% set wrong = error_plan == code %}
+    <form class="card" method="post" action="{{ url_for('admin_plan_price', subscription_type=code) }}" novalidate>
+        <h2>{{ t.prices.plan_names.get(code, code) }}</h2>
+        <p class="muted">{% if plan.duration_months == 1 %}{{ t.prices.duration_one }}{% else %}{{ t.prices.duration_many.format(months=plan.duration_months) }}{% endif %}</p>
+        <p>{{ a.current }}: <strong>{{ plan.price | price }}</strong></p>
+        <div class="field{% if wrong %} field-invalid{% endif %}">
+            <label for="price-{{ code }}">{{ a.new_price }}</label>
+            <input id="price-{{ code }}" name="price" inputmode="decimal" autocomplete="off" required value="{{ value if wrong else '' }}"
+                   {% if wrong %}aria-invalid="true" aria-describedby="price-{{ code }}-error"{% endif %}>
+            {% if wrong %}<p class="field-error" id="price-{{ code }}-error">{{ icon("alert") }}<span>{{ t.admin_type.errors.price }}</span></p>{% endif %}
+        </div>
+        <button type="submit" class="btn btn-primary">{{ a.submit }}</button>
+    </form>
+    {% endfor %}
+</div>
+{% endblock %}

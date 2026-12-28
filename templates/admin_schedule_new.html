@@ -1,0 +1,40 @@
+{# Schedule a workout in a free slot. Special workouts: first a type (links), then a trainer. #}
+{% extends "admin_base.html" %}
+{% import "_admin.html" as ui with context %}
+{% set n = t.admin_schedule_new %}
+
+{% block title %}{{ n.page_title }}{% endblock %}
+
+{% block admin_content %}
+<h1>{{ n.title }}</h1>
+<section class="card narrow">
+    <dl class="details">
+        <div><dt>{{ n.when }}</dt><dd>{{ t.workout.date_line.format(weekday=start | weekday, date=start | full_date) }}, {{ start.strftime("%H:%M") }}</dd></div>
+        <div><dt>{{ n.slot_type }}</dt><dd>{{ t.admin.slot[slot.slot_type] }}</dd></div>
+    </dl>
+    <p class="muted">{{ n.fixed_note }}</p>
+
+    {% if is_special %}
+    <h2>{{ t.admin.choose_type }}</h2>
+    <p class="muted">{{ n.types_note if types else n.no_types }}</p>
+    <div class="type-tiles">
+        {% for type in types %}
+        {{ ui.type_tile(type, url_for("admin_schedule_new", date=start.date().isoformat(), time=start.strftime("%H:%M"), slot_type=slot.slot_type, type=type.special_workout_type_number), type == chosen_type) }}
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if show_trainers and trainers %}
+    <form method="post" action="{{ url_for('admin_schedule_new') }}">
+        <input type="hidden" name="date" value="{{ start.date().isoformat() }}">
+        <input type="hidden" name="time" value="{{ start.strftime('%H:%M') }}">
+        <input type="hidden" name="slot_type" value="{{ slot.slot_type }}">
+        {% if chosen_type %}<input type="hidden" name="type" value="{{ chosen_type.special_workout_type_number }}">{% endif %}
+        {{ ui.trainer_radios(trainers) }}
+        <button type="submit" class="btn btn-primary">{{ n.submit }}</button>
+    </form>
+    {% elif show_trainers %}<p>{{ n.no_trainers }}</p>
+    {% endif %}
+    <p><a class="plain-link" href="{{ url_for('admin_schedule', week=rules.week_start(start.date()).isoformat()) }}">{{ n.back }}</a></p>
+</section>
+{% endblock %}

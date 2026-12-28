@@ -1,0 +1,12 @@
+{# One-time message from the server. The X is a link to this page, without the message. #}
+{% from "_icons.html" import icon %}
+{% set one_time = pop_message() %}
+{% if one_time %}
+<div class="message-bar" role="status">
+    <div>
+        <p class="message-title">{{ one_time.title }}</p>
+        <p>{{ one_time.text }}</p>
+    </div>
+    <a class="message-close" href="{{ current_path }}" aria-label="{{ t.messages.close }}">{{ icon("close") }}</a>
+</div>
+{% endif %}
