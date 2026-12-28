@@ -1,0 +1,18 @@
+{#
+  One form field: label, input and error message.
+  Usage: {{ field("city", t.register.city, values.city, errors.city) }}
+  Extra options: type, hint (placeholder), autocomplete, inputmode, ltr (for email).
+#}
+{% from "_icons.html" import icon %}
+{% macro field(name, label, value="", error=None, type="text", hint="", autocomplete="off", inputmode="", ltr=False) %}
+<div class="field field-{{ name }}{% if error %} field-invalid{% endif %}">
+    <label for="{{ name }}">{{ label }}</label>
+    <input id="{{ name }}" name="{{ name }}" type="{{ type }}" value="{{ value or '' }}" required
+           autocomplete="{{ autocomplete }}"
+           {% if hint %}placeholder="{{ hint }}"{% endif %}
+           {% if inputmode %}inputmode="{{ inputmode }}"{% endif %}
+           {% if ltr %}dir="ltr"{% endif %}
+           {% if error %}aria-invalid="true" aria-describedby="{{ name }}-error"{% endif %}>
+    {% if error %}<p class="field-error" id="{{ name }}-error">{{ icon("alert") }}<span>{{ error }}</span></p>{% endif %}
+</div>
+{% endmacro %}

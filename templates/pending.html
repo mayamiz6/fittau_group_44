@@ -1,0 +1,29 @@
+{# Waiting for approval: burgundy banner, then the plans from the database (no purchase button). #}
+{% extends "base.html" %}
+
+{% block title %}{{ t.pending.page_title }}{% endblock %}
+
+{% block content %}
+<section class="page-section">
+    <div class="container">
+        <div class="pending-banner band-strong">
+            <h1>{{ t.pending.title }}</h1>
+            <p>{{ t.pending.text }}</p>
+        </div>
+
+        <h2 class="pending-plans-title">{{ t.pending.plans_title }}</h2>
+        <div class="simple-plans">
+            {% for plan in plans %}
+            <article class="simple-plan">
+                <h3>{{ t.prices.plan_names.get(plan.subscription_type, plan.subscription_type) }}</h3>
+                <p class="simple-plan-price">{{ plan.price | price }}</p>
+                <p class="simple-plan-duration">
+                    {% if plan.duration_months == 1 %}{{ t.prices.duration_one }}
+                    {% else %}{{ t.prices.duration_many.format(months=plan.duration_months) }}{% endif %}
+                </p>
+            </article>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+{% endblock %}

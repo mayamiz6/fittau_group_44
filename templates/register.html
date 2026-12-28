@@ -1,0 +1,93 @@
+{#
+  Registration. Right: title and the three steps. Left: the form card.
+  main.py checks the form and sends back "values" and "errors" (field name -> message).
+  "novalidate" lets the server show all messages, in Hebrew, next to the fields.
+#}
+{% extends "base.html" %}
+{% from "_form.html" import field %}
+{% from "_icons.html" import icon %}
+{% set r = t.register %}
+
+{% block title %}{{ r.page_title }}{% endblock %}
+
+{% block content %}
+<section class="auth-section">
+    <div class="container register-layout">
+
+        <div class="auth-intro">
+            <h1 class="auth-title">{% for line in r.title_lines %}<span>{{ line }} </span>{% endfor %}</h1>
+            <p class="auth-subtitle">{{ r.subtitle }}</p>
+            <ol class="steps" aria-label="{{ r.steps_label }}">
+                {% for step in r.steps %}
+                <li class="step">
+                    <span class="step-number" aria-hidden="true">{{ loop.index }}</span>
+                    <div>
+                        <p class="step-title">{{ step.title }}</p>
+                        <p class="step-text">{{ step.text }}</p>
+                    </div>
+                </li>
+                {% endfor %}
+            </ol>
+        </div>
+
+        <form class="panel" method="post" action="{{ url_for('register') }}" novalidate>
+            <h2 class="panel-title">{{ r.form_title }}</h2>
+
+            {% if errors %}
+            <div class="form-message" role="alert">{{ icon("alert") }}<p>{{ r.error_summary }}</p></div>
+            {% endif %}
+
+            <fieldset class="form-group">
+                <legend>{{ r.personal }}</legend>
+                <div class="form-row row-2">
+                    {{ field("full_name", r.full_name, values.full_name, errors.full_name, autocomplete="name") }}
+                    {{ field("id_number", r.id_number, values.id_number, errors.id_number,
+                             hint=r.id_number_hint, inputmode="numeric") }}
+                </div>
+                <div class="form-row row-2">
+                    {{ field("birth_date", r.birth_date, values.birth_date, errors.birth_date,
+                             type="date", autocomplete="bday") }}
+                    {{ field("phone_number", r.phone_number, values.phone_number, errors.phone_number,
+                             type="tel", hint=r.phone_number_hint, autocomplete="tel-national") }}
+                </div>
+            </fieldset>
+
+            <fieldset class="form-group">
+                <legend>{{ r.address }}</legend>
+                <div class="form-row row-address">
+                    {{ field("city", r.city, values.city, errors.city, autocomplete="address-level2") }}
+                    {{ field("street", r.street, values.street, errors.street) }}
+                    {{ field("house_number", r.house_number, values.house_number, errors.house_number,
+                             inputmode="numeric") }}
+                </div>
+            </fieldset>
+
+            <fieldset class="form-group">
+                <legend>{{ r.account }}</legend>
+                <div class="form-row">
+                    {{ field("email", r.email, values.email, errors.email, type="email",
+                             hint=r.email_hint, autocomplete="email", ltr=True) }}
+                </div>
+                <div class="form-row row-2">
+                    {{ field("password", r.password, "", errors.password, type="password",
+                             hint=r.password_hint, autocomplete="new-password") }}
+                    {{ field("confirm_password", r.confirm_password, "", errors.confirm_password,
+                             type="password", autocomplete="new-password") }}
+                </div>
+            </fieldset>
+
+            <div class="form-group health">
+                <input type="checkbox" id="health_declaration" name="health_declaration" value="yes"
+                       aria-describedby="health-note" {% if values.health_declaration %}checked{% endif %}>
+                <div>
+                    <label for="health_declaration"><strong>{{ r.health_title }}</strong>{{ r.health_text }}</label>
+                    <p class="health-note" id="health-note">{{ r.health_note }}</p>
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-main">{{ r.submit }}</button>
+            <p class="form-switch">{{ r.have_account }} <a href="{{ url_for('login') }}">{{ r.login_link }}</a></p>
+        </form>
+    </div>
+</section>
+{% endblock %}

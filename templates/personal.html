@@ -1,0 +1,13 @@
+{# Placeholder personal page for approved trainees. The real page comes in a later step. #}
+{% extends "base.html" %}
+
+{% block title %}{{ t.personal.page_title }}{% endblock %}
+
+{% block content %}
+<section class="page-section">
+    <div class="container">
+        <h1 class="page-title">{{ t.personal.title.format(name=first_name) }}</h1>
+        <p class="auth-subtitle">{{ t.personal.text }}</p>
+    </div>
+</section>
+{% endblock %}

@@ -2,7 +2,7 @@
   Marketing page, top to bottom (as in the spec):
   hero, about the studio, special workout types, plan prices, FAQ.
   Full-width sections alternate: cream (page background), burgundy (band-strong), pink (band-soft).
-  Workout types and prices come from main.py (later: from the database).
+  Workout types and prices come from the database. Register buttons are for guests only.
 #}
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
@@ -24,7 +24,7 @@
             <p class="kicker">{{ t.hero.kicker }}</p>
             <h1 class="hero-title">{{ t.hero.title }}</h1>
             <p class="hero-subtitle">{{ t.hero.subtitle }}</p>
-            <a class="btn btn-primary btn-large" href="#">{{ t.hero.cta }}</a>{# TODO: register page #}
+            {% if not user %}<a class="btn btn-primary btn-large" href="{{ url_for('register') }}">{{ t.hero.cta }}</a>{% endif %}
         </div>
 
         {# Special workout types as outlined pills. Each links to its card below;
@@ -124,7 +124,7 @@
                     {% endfor %}
                 </ul>
 
-                <a class="btn btn-primary btn-block" href="#">{{ t.prices.cta }}</a>{# TODO: register page #}
+                {% if not user %}<a class="btn btn-primary btn-block" href="{{ url_for('register') }}">{{ t.prices.cta }}</a>{% endif %}
             </article>
             {% endfor %}
         </div>

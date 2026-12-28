@@ -22,6 +22,7 @@
     --soft: #E9C6CE;          /* pink cards and tags */
     --beige: #EAD8C2;         /* beige cards */
     --border: #E3D2C3;
+    --field-border: #B5838F;  /* muted pink input outline */
     --band: #4A1B23;          /* full-width dark sections */
     --on-band: #F7EDE3;
     --on-band-muted: #E9C6CE;
@@ -42,6 +43,7 @@
     --soft: #3A2B2F;
     --beige: #322B26;
     --border: #3F3536;
+    --field-border: #94747C;
     --band: #4A1B23;
     --on-band: #F7EDE3;
     --on-band-muted: #E9C6CE;
@@ -62,6 +64,7 @@
     --soft: #7B2CB0;
     --beige: #6A1F9C;
     --border: #9B55CC;
+    --field-border: #C58BEA;
     --band: #24033A;
     --on-band: #FFFFFF;
     --on-band-muted: #E2B3FF;
@@ -76,10 +79,12 @@
 :root {
     --radius-card: 28px;
     --radius-tile: 36px;
+    --radius-panel: 32px;     /* form and table cards */
+    --radius-field: 12px;
     --radius-pill: 999px;
     --header-height: 76px;
     --bottom-nav-height: 64px;
-    --container: 1200px;
+    --container: 1280px;
 }
 
 /* ---------- Base ---------- */
@@ -97,6 +102,9 @@ html {
 }
 
 body {
+    display: flex;            /* keeps the footer at the bottom of short pages */
+    flex-direction: column;
+    min-height: 100vh;
     margin: 0;
     font-family: "Heebo", system-ui, sans-serif;
     font-size: 16px;
@@ -204,6 +212,8 @@ img { max-width: 100%; display: block; }
 }
 
 .btn-block { width: 100%; }
+
+main { flex: 1; }
 
 /* ---------- Header and top bar ---------- */
 
@@ -621,6 +631,288 @@ img { max-width: 100%; display: block; }
     color: var(--muted);
 }
 
+/* ---------- Registration and login: title beside a form card ---------- */
+
+.auth-section,
+.page-section { padding-block: 64px 96px; }
+
+.register-layout,
+.login-layout {
+    display: grid;
+    gap: 56px;
+}
+
+/* The first column is on the right in RTL. */
+.register-layout {
+    grid-template-columns: minmax(300px, 1fr) minmax(0, 720px);
+    align-items: start;
+}
+
+.login-layout {
+    grid-template-columns: minmax(300px, 1fr) minmax(0, 520px);
+    align-items: center;
+}
+
+.auth-section-center {
+    display: grid;
+    align-items: center;
+    min-height: calc(100vh - var(--header-height));
+}
+
+.auth-title { font-size: clamp(44px, 7vw, 92px); margin-bottom: 20px; }
+
+.register-layout .auth-title { font-size: clamp(44px, 6.4vw, 88px); }
+
+.register-layout .auth-title span { display: block; }
+
+.auth-subtitle {
+    color: var(--muted);
+    font-size: 20px;
+}
+
+/* Three numbered steps, with a thin line between the circles. */
+.steps {
+    list-style: none;
+    margin: 40px 0 0;
+    padding: 0;
+}
+
+.step {
+    position: relative;
+    display: flex;
+    gap: 20px;
+    padding-bottom: 32px;
+}
+
+.step:last-child { padding-bottom: 0; }
+
+.step:not(:last-child)::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: 23px;
+    top: 48px;
+    bottom: 0;
+    width: 2px;
+    background: var(--field-border);
+}
+
+.step-number {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: var(--soft);
+    color: var(--heading);
+    font-size: 20px;
+    font-weight: 700;
+}
+
+.step:first-child .step-number {
+    background: var(--primary);
+    color: var(--on-primary);
+}
+
+.step-title { margin: 0; font-size: 19px; font-weight: 700; }
+
+.step-text { margin: 0; color: var(--muted); font-size: 15px; }
+
+/* ---------- White card for forms and tables ---------- */
+
+.panel {
+    padding: 40px;
+    border-radius: var(--radius-panel);
+    background: var(--surface);
+}
+
+.panel-title { font-size: 34px; margin-bottom: 24px; }
+
+/* ---------- Form fields ---------- */
+
+.form-group {
+    margin: 0 0 28px;
+    padding: 0 0 28px;
+    border: 0;
+    border-bottom: 1px solid var(--border);
+}
+
+.form-group legend {
+    padding: 0;
+    margin-bottom: 14px;
+    color: var(--heading);
+    font-size: 19px;
+    font-weight: 700;
+}
+
+.form-row {
+    display: grid;
+    gap: 16px;
+    margin-bottom: 16px;
+    align-items: start;
+}
+
+.form-group .form-row:last-child { margin-bottom: 0; }
+
+.row-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+/* City (medium), street (widest), house number (narrow). */
+.row-address { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) minmax(0, 1.1fr); }
+
+.field label {
+    display: block;
+    margin-bottom: 6px;
+    font-weight: 500;
+}
+
+.field input {
+    display: block;
+    width: 100%;
+    height: 48px;
+    padding: 8px 16px;
+    border: 1px solid var(--field-border);
+    border-radius: var(--radius-field);
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+}
+
+.field input::placeholder { color: var(--muted); opacity: 1; }
+
+.field input:focus-visible {
+    outline: 3px solid var(--primary);
+    outline-offset: 1px;
+}
+
+/* Email and phone are typed left to right, but stay on the same side as the other fields. */
+[dir="rtl"] .field input[dir="ltr"],
+[dir="rtl"] .field input[type="tel"] { text-align: end; }
+
+/* Errors: thick border, icon and bold text (no red, see the spec). */
+.field-invalid input { border: 3px solid var(--primary); padding-inline: 14px; }
+
+.field-error {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    margin: 6px 0 0;
+    color: var(--heading);
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.35;
+}
+
+.field-error .icon { width: 18px; height: 18px; }
+
+.form-message {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 24px;
+    padding: 14px 20px;
+    border-radius: 20px;
+    background: var(--msg);
+    color: var(--on-msg);
+}
+
+.form-message p { margin: 0; }
+
+.form-message-title { font-size: 18px; font-weight: 700; }
+
+.health {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+}
+
+.health input {
+    flex-shrink: 0;
+    width: 22px;
+    height: 22px;
+    margin: 2px 0 0;
+    accent-color: var(--primary);
+}
+
+.health label { cursor: pointer; }
+
+.health strong { display: block; }
+
+.health-note { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
+
+.btn-main {
+    width: 100%;
+    min-height: 56px;
+    font-size: 18px;
+}
+
+.form-switch { margin: 20px 0 0; text-align: center; }
+
+.form-switch a { font-weight: 700; }
+
+/* ---------- Pending page ---------- */
+
+.pending-banner {
+    padding: 64px 56px;
+    border-radius: var(--radius-tile);
+}
+
+.pending-banner h1 { font-size: clamp(40px, 6vw, 80px); }
+
+.pending-banner p { margin: 0; max-width: 80ch; font-size: 20px; }
+
+.pending-plans-title { margin: 56px 0 24px; font-size: clamp(26px, 3vw, 36px); }
+
+.simple-plans {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px;
+}
+
+.simple-plan {
+    padding: 40px;
+    border-radius: var(--radius-panel);
+    background: var(--soft);
+}
+
+.simple-plan:nth-child(even) { background: var(--beige); }
+
+.simple-plan-price {
+    margin-bottom: 8px;
+    color: var(--heading);
+    font-size: clamp(52px, 7vw, 88px);
+    font-weight: 800;
+    line-height: 1.1;
+}
+
+.simple-plan-duration { margin: 0; font-size: 18px; }
+
+/* ---------- Admin table ---------- */
+
+.page-title { font-size: clamp(40px, 5vw, 64px); }
+
+.data-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.data-table th,
+.data-table td {
+    padding: 14px 12px;
+    border-bottom: 1px solid var(--border);
+    text-align: start;
+}
+
+.data-table th { color: var(--muted); font-size: 14px; }
+
+.data-table tbody tr:last-child td { border-bottom: 0; }
+
+.data-table form { margin: 0; }
+
+.data-table .long-text { overflow-wrap: anywhere; }
+
+.empty-state { margin: 0; padding-block: 32px; text-align: center; font-size: 20px; }
+
 /* ---------- Footer (burgundy band) ---------- */
 
 .site-footer { padding-block: 56px; }
@@ -656,7 +948,10 @@ img { max-width: 100%; display: block; }
 
 @media (max-width: 960px) {
     .hero-inner,
-    .faq-layout { grid-template-columns: 1fr; }
+    .faq-layout,
+    .register-layout,
+    .login-layout { grid-template-columns: minmax(0, 1fr); }
+    .auth-section-center { min-height: 0; }
     .faq-layout { gap: 0; }
     .grid-3 { grid-template-columns: 1fr; }
     .footer-inner { grid-template-columns: 1fr; align-items: start; }
@@ -724,6 +1019,38 @@ img { max-width: 100%; display: block; }
     .plan-featured { transform: none; }
     .plan-card { padding: 28px; }
     .plan-price { font-size: 48px; }
+
+    .auth-section,
+    .page-section { padding-block: 40px 56px; }
+    .register-layout,
+    .login-layout { gap: 36px; }
+    .auth-subtitle { font-size: 17px; }
+    .panel { padding: 28px 20px; }
+
+    /* Fields stack; street and house number stay on one row. */
+    .row-2 { grid-template-columns: minmax(0, 1fr); }
+    .row-address { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+    .row-address .field-city { grid-column: 1 / -1; }
+
+    .pending-banner { padding: 36px 24px; }
+    .pending-banner p { font-size: 17px; }
+    .simple-plans { grid-template-columns: minmax(0, 1fr); }
+    .simple-plan { padding: 28px; }
+
+    /* Each table row becomes a block, with the column name before each value. */
+    .data-table thead { display: none; }
+    .data-table tr { display: block; padding-block: 16px; border-bottom: 1px solid var(--border); }
+    .data-table tbody tr:last-child { border-bottom: 0; }
+    .data-table td {
+        display: flex;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 5px 0;
+        border-bottom: 0;
+    }
+    .data-table td[data-label]::before { content: attr(data-label); flex-shrink: 0; color: var(--muted); }
+    .data-table form,
+    .data-table .btn { width: 100%; }
 
     .faq-item summary { padding: 18px 20px; font-size: 16px; }
     .faq-item p { padding: 0 20px 20px; }
