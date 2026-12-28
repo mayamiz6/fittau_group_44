@@ -319,6 +319,9 @@ NAV_LINKS = {
     "admin_trainees": "trainees",
     "admin_trainee": "trainees",
     "admin_reports": "reports",
+    "admin_report_slots": "reports",
+    "admin_report_ages": "reports",
+    "admin_report_trainers": "reports",
     "admin_trainers": "trainers",
     "admin_trainer_new": "trainers",
     "admin_trainer": "trainers",
@@ -362,6 +365,12 @@ def format_weekday(day):
 def format_hours(workout):
     """18:00–19:00. The two invisible marks keep it left to right inside Hebrew text."""
     return f"\u2066{workout['start']:%H:%M}–{workout['end']:%H:%M}\u2069"
+
+
+@app.template_filter("clock")
+def format_clock(start_time):
+    """A MySQL TIME (a timedelta since midnight) as '07:00'."""
+    return f"{datetime.min + start_time:%H:%M}"
 
 
 @app.template_filter("workout_name")
@@ -769,6 +778,23 @@ def cancel_workout(workout_number):
 # Admin: home, trainees and approvals
 # ---------------------------------------------------------------------------
 
+def studio_numbers(first_day, last_day, now):
+    """The numbers of the admin home and of the reports overview.
+
+    Both pages use this one calculation, so they can never disagree.
+    """
+    states = [rules.subscription_state(t) for t in db.get_approved_trainees(now.date())]
+    numbers = db.get_held_totals(first_day, last_day, now)
+    numbers["active_count"] = states.count("valid")
+    numbers["inactive_count"] = len(states) - states.count("valid")
+    numbers["subscription_income"] = db.get_subscription_income(first_day, last_day)
+    numbers["income"] = numbers["subscription_income"] + numbers["special_paid"]
+    numbers["occupancy"] = rules.percent(numbers["active"], numbers["places"])
+    numbers["canceled_share"] = rules.percent(numbers["canceled"],
+                                              numbers["active"] + numbers["canceled"])
+    return numbers
+
+
 @app.route("/admin")
 @admin_required
 def admin_home():
@@ -776,23 +802,14 @@ def admin_home():
     now = rules.get_now()
     today = now.date()
     first_day = today.replace(day=1)
-    # A workout was held if it ended, so it started at least 60 minutes ago.
-    started_until = now - timedelta(minutes=rules.WORKOUT_DURATION_MINUTES)
-
-    states = [rules.subscription_state(t) for t in db.get_approved_trainees(today)]
-    held = [w for w in db.get_workouts_by_date(first_day, today) if w["end"] <= now]
-    places = sum(w["capacity"] for w in held)
     slots, taken = db.get_fixed_slots(), db.get_taken_slots(today)
     next_sunday = rules.week_start(today) + timedelta(days=7)
 
     return render_template(
         "admin_home.html",
         now=now,
-        active_count=states.count("valid"),
-        inactive_count=len(states) - states.count("valid"),
-        subscription_income=db.get_subscription_income(first_day, today),
-        special_income=db.get_special_income(first_day, started_until),
-        occupancy=round(100 * sum(w["registered"] for w in held) / places) if places else None,
+        numbers=studio_numbers(first_day, today, now),
+        month_dates={"from": first_day.isoformat(), "to": today.isoformat()},
         today_workouts=db.get_workouts_by_date(today, today),
         scheduled_until=rules.scheduled_until(slots, taken, now),
         free_week=rules.first_free_week(slots, taken, now),
@@ -800,13 +817,6 @@ def admin_home():
         next_week_free=len(rules.free_slots(slots, taken, next_sunday, now)),
         trainers=[t for t in db.get_trainers(now) if t["removal_date"] is None],
     )
-
-
-@app.route("/admin/reports")
-@admin_required
-def admin_reports():
-    """Placeholder. The reports are a separate step."""
-    return render_template("admin_reports.html")
 
 
 @app.route("/admin/pending")
@@ -1292,6 +1302,80 @@ def admin_plan_price(subscription_type):
     db.update_plan_price(plan["subscription_type"], price)
     set_message(TEXTS["messages"]["plan_saved"], price=format_price(price))
     return redirect(url_for("admin_plans"))
+
+
+# ---------------------------------------------------------------------------
+# Admin: reports. All of them are read-only and count only held workouts.
+# ---------------------------------------------------------------------------
+
+def read_period():
+    """The dates of the reports, from the address. Without dates: the last 30 days.
+
+    "error" is a text when the dates are not good, and then no report is shown.
+    """
+    now = rules.get_now()
+    today = now.date()
+    shortcuts = rules.report_shortcuts(today)
+    period = {"now": now, "today": today, "shortcuts": shortcuts, "error": None,
+              "first": shortcuts["days"][0], "last": today}
+    if "from" not in request.args and "to" not in request.args:
+        return period
+
+    first, last = read_date("from"), read_date("to")
+    if first is None or last is None:
+        period["error"] = TEXTS["admin_reports"]["errors"]["invalid"]
+    elif first > last:
+        period["error"] = TEXTS["admin_reports"]["errors"]["order"]
+    elif first > today:
+        period["error"] = TEXTS["admin_reports"]["errors"]["future"]
+    else:
+        period["first"], period["last"] = first, min(last, today)
+    return period
+
+
+@app.route("/admin/reports")
+@admin_required
+def admin_reports():
+    """Overview: the current state, and the numbers of the chosen dates."""
+    period = read_period()
+    numbers = None
+    if not period["error"]:
+        numbers = studio_numbers(period["first"], period["last"], period["now"])
+    return render_template("admin_reports.html", period=period, numbers=numbers)
+
+
+@app.route("/admin/reports/slots")
+@admin_required
+def admin_report_slots():
+    """Report 1: occupancy of each fixed slot."""
+    period, rows = read_period(), []
+    if not period["error"]:
+        rows = rules.slots_report(
+            db.get_slot_totals(period["first"], period["last"], period["now"]))
+    return render_template("admin_report_slots.html", period=period, rows=rows)
+
+
+@app.route("/admin/reports/ages")
+@admin_required
+def admin_report_ages():
+    """Report 2: which hours each age group prefers. Ages are on the day of viewing."""
+    period, groups, held = read_period(), [], 0
+    if not period["error"]:
+        dates = (period["first"], period["last"], period["now"])
+        held = db.get_held_totals(*dates)["held"]
+        groups = rules.ages_report(db.get_held_registrations(*dates), period["today"])
+    return render_template("admin_report_ages.html", period=period, groups=groups, held=held)
+
+
+@app.route("/admin/reports/trainers")
+@admin_required
+def admin_report_trainers():
+    """Report 3: the activity of each trainer."""
+    period, rows = read_period(), []
+    if not period["error"]:
+        rows = rules.trainers_report(
+            db.get_trainer_totals(period["first"], period["last"], period["now"]))
+    return render_template("admin_report_trainers.html", period=period, rows=rows)
 
 
 if __name__ == "__main__":

@@ -281,3 +281,80 @@ def in_trainee_tab(trainee, tab, today):
     if tab == "inactive":
         return subscription_state(trainee) != "valid"
     return True
+
+
+# ---------------------------------------------------------------------------
+# Admin: reports
+# ---------------------------------------------------------------------------
+
+REPORT_DAYS = 30                           # the default period, today included
+PARTS_OF_DAY = ["morning", "noon", "evening"]
+AGE_GROUPS = [25, 35, 45, 55, None]        # the oldest age in each group, None = no limit
+
+
+def report_shortcuts(today):
+    """The ready-made periods of the reports: name -> (first day, last day)."""
+    return {
+        "days": (today - timedelta(days=REPORT_DAYS - 1), today),
+        "month": (today.replace(day=1), today),
+        "three_months": (add_months(today, -3), today),
+    }
+
+
+def percent(part, whole):
+    """What percent of the whole this part is. 0 when there is nothing to divide by."""
+    return float(100 * part / whole) if whole else 0
+
+
+def age_on(birth_date, day):
+    """Age in full years. A year is taken off if this year's birthday is still ahead."""
+    before_birthday = (day.month, day.day) < (birth_date.month, birth_date.day)
+    return day.year - birth_date.year - before_birthday
+
+
+def age_group(age):
+    """The place of the group in AGE_GROUPS: 0 for up to 25, 1 for 26-35, and so on."""
+    for index, oldest in enumerate(AGE_GROUPS):
+        if oldest is None or age <= oldest:
+            return index
+
+
+def slots_report(rows):
+    """Report 1: average and occupancy of each fixed slot, the most popular first."""
+    for row in rows:
+        row["average"] = float(row["active"] / row["held"])
+        row["occupancy"] = percent(row["active"], row["places"])
+        row["width"] = percent(row["average"], REGULAR_CAPACITY)
+    # On a tie, the earlier day and time comes first.
+    return sorted(rows, key=lambda r: (-r["average"], r["day_of_week"], r["start_time"]))
+
+
+def ages_report(registrations, today):
+    """Report 2: the active registrations in five age groups, also groups without any."""
+    groups = [{"trainees": set(), "registrations": 0, "special": 0, "paid": FREE,
+               "morning": 0, "noon": 0, "evening": 0} for _ in AGE_GROUPS]
+    for registration in registrations:
+        group = groups[age_group(age_on(registration["birth_date"], today))]
+        group["trainees"].add(registration["trainee_id"])  # a set keeps each trainee once
+        group["registrations"] += 1
+        group["special"] += registration["slot_type"] == "SPECIAL"
+        group["paid"] += registration["amount_paid"]
+        group[part_of_day(registration)] += 1
+
+    # The highest column of the chart is 100%.
+    highest = max(group[part] for group in groups for part in PARTS_OF_DAY)
+    for group in groups:
+        group["trainees"] = len(group["trainees"])
+        group["heights"] = {part: percent(group[part], highest) for part in PARTS_OF_DAY}
+    return groups
+
+
+def trainers_report(rows):
+    """Report 3: the workouts of each trainer, the highest total first."""
+    for row in rows:
+        row["total"] = row["regular"] + row["special"]
+    highest = max((row["total"] for row in rows), default=0)
+    for row in rows:
+        row["regular_width"] = percent(row["regular"], highest)
+        row["special_width"] = percent(row["special"], highest)
+    return sorted(rows, key=lambda r: (-r["total"], r["full_name"]))

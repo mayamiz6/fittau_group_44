@@ -8,6 +8,7 @@ All SQL lives in this file. Rules:
 
 import os
 from contextlib import contextmanager
+from datetime import timedelta
 
 import mysql.connector
 from dotenv import load_dotenv
@@ -553,24 +554,6 @@ def get_subscription_income(first_day, last_day):
     )["total"]
 
 
-def get_special_income(first_day, started_until):
-    """Money from special workouts that were held, by workout date.
-
-    Canceled registrations count too, because there is no refund.
-    """
-    return query_one(
-        """
-        SELECT COALESCE(SUM(r.amount_paid), 0) AS total
-        FROM registers_for r
-        JOIN workout w ON w.workout_number = r.workout_number
-        WHERE w.slot_type = 'SPECIAL'
-          AND w.workout_date >= %s
-          AND TIMESTAMP(w.workout_date, w.start_time) <= %s
-        """,
-        (first_day, started_until),
-    )["total"]
-
-
 # ---------------------------------------------------------------------------
 # Admin: schedule
 # ---------------------------------------------------------------------------
@@ -964,3 +947,116 @@ def update_plan_price(subscription_type, price):
     """Change the price of a plan. Past purchases keep what was paid."""
     execute("UPDATE subscription_plan SET price = %s WHERE subscription_type = %s",
             (price, subscription_type))
+
+
+# ---------------------------------------------------------------------------
+# Admin: reports. Read-only.
+# ---------------------------------------------------------------------------
+
+# One row for each held workout, with its registrations already counted. It starts from
+# workout with LEFT JOIN, so a workout without registrations is here too, with zeros.
+# The reports group these rows again, so no workout is counted twice.
+# Parameters: see held_parameters.
+HELD_WORKOUTS = """
+    SELECT w.workout_number,
+           w.trainer_id,
+           w.day_of_week,
+           w.start_time,
+           w.slot_type,
+           COALESCE(ty.max_participants, %s) AS places,
+           COALESCE(SUM(r.registration_status = 'ACTIVE'), 0) AS active,
+           COALESCE(SUM(r.registration_status = 'CANCELED'), 0) AS canceled,
+           COALESCE(SUM(r.amount_paid), 0) AS paid
+    FROM workout w
+    LEFT JOIN special_workout s ON s.workout_number = w.workout_number
+    LEFT JOIN special_workout_type ty
+           ON ty.special_workout_type_number = s.special_workout_type_number
+    LEFT JOIN registers_for r ON r.workout_number = w.workout_number
+    WHERE w.workout_date BETWEEN %s AND %s
+      AND TIMESTAMP(w.workout_date, w.start_time) <= %s
+    GROUP BY w.workout_number, ty.max_participants
+"""
+
+
+def held_parameters(first_day, last_day, now):
+    """The parameters of HELD_WORKOUTS. Held = ended, so it started 60 minutes ago or more."""
+    started_until = now - timedelta(minutes=rules.WORKOUT_DURATION_MINUTES)
+    return (rules.REGULAR_CAPACITY, first_day, last_day, started_until)
+
+
+def get_held_totals(first_day, last_day, now):
+    """All the held workouts of a period in one row.
+
+    special_paid includes canceled registrations, because there is no refund.
+    """
+    return query_one(
+        """
+        SELECT COUNT(*) AS held,
+               COALESCE(SUM(h.active), 0) AS active,
+               COALESCE(SUM(h.canceled), 0) AS canceled,
+               COALESCE(SUM(h.places), 0) AS places,
+               COALESCE(SUM(CASE WHEN h.slot_type = 'SPECIAL' THEN h.paid END), 0)
+                   AS special_paid
+        FROM (""" + HELD_WORKOUTS + """) AS h
+        """,
+        held_parameters(first_day, last_day, now),
+    )
+
+
+def get_slot_totals(first_day, last_day, now):
+    """Report 1: held workouts, active registrations and places of each fixed slot."""
+    return query(
+        """
+        SELECT h.day_of_week,
+               h.start_time,
+               h.slot_type,
+               COUNT(*) AS held,
+               SUM(h.active) AS active,
+               SUM(h.places) AS places
+        FROM (""" + HELD_WORKOUTS + """) AS h
+        GROUP BY h.day_of_week, h.start_time, h.slot_type
+        """,
+        held_parameters(first_day, last_day, now),
+    )
+
+
+def get_held_registrations(first_day, last_day, now):
+    """Report 2: every active registration to a held workout, with the birth date."""
+    rows = query(
+        """
+        SELECT r.trainee_id,
+               r.amount_paid,
+               u.birth_date,
+               w.workout_date,
+               w.start_time,
+               w.slot_type
+        FROM (""" + HELD_WORKOUTS + """) AS h
+        JOIN workout w ON w.workout_number = h.workout_number
+        JOIN registers_for r ON r.workout_number = h.workout_number
+        JOIN users u ON u.id_number = r.trainee_id
+        WHERE r.registration_status = 'ACTIVE'
+        """,
+        held_parameters(first_day, last_day, now),
+    )
+    return [rules.add_times(row) for row in rows]
+
+
+def get_trainer_totals(first_day, last_day, now):
+    """Report 3: regular and special workouts of each trainer who held any, also removed."""
+    return query(
+        """
+        SELECT tr.trainer_id,
+               tr.full_name,
+               tr.removal_date,
+               SUM(h.slot_type = 'REGULAR') AS regular,
+               SUM(h.slot_type = 'SPECIAL') AS special,
+               SUM(CASE WHEN h.slot_type = 'REGULAR' THEN h.active ELSE 0 END)
+                   AS regular_active,
+               SUM(CASE WHEN h.slot_type = 'SPECIAL' THEN h.active ELSE 0 END)
+                   AS special_active
+        FROM (""" + HELD_WORKOUTS + """) AS h
+        JOIN trainer tr ON tr.trainer_id = h.trainer_id
+        GROUP BY tr.trainer_id, tr.full_name, tr.removal_date
+        """,
+        held_parameters(first_day, last_day, now),
+    )

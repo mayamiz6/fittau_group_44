@@ -1,0 +1,23 @@
+{# Reusable pieces of the reports. Import "with context" (they use the texts, t). #}
+
+{# Legend: a list of (number of the chart color, text). #}
+{% macro legend(items) %}
+<ul class="legend" aria-label="{{ t.admin_reports.legend_label }}">
+    {% for color, text in items %}
+    <li><span class="legend-mark chart-{{ color }}" aria-hidden="true"></span>{{ text }}</li>
+    {% endfor %}
+</ul>
+{% endmacro %}
+
+{% macro type_legend() %}{{ legend([(3, t.admin_reports.regular), (1, t.admin_reports.special)]) }}{% endmacro %}
+
+{# One number card of the overview. #}
+{% macro tile(label, value, note="") %}
+<div class="card tile">
+    <span>{{ label }}</span>
+    <strong>{{ value }}</strong>
+    {% if note %}<small>{{ note }}</small>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro empty() %}<section class="card"><p class="empty-state">{{ t.admin_reports.empty }}</p></section>{% endmacro %}

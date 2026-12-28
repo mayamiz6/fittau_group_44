@@ -1,10 +1,36 @@
-{# Placeholder until the reports are built. #}
-{% extends "admin_base.html" %}
-{% block title %}{{ t.admin_reports.page_title }}{% endblock %}
-{% block admin_content %}
-<h1>{{ t.admin_reports.title }}</h1>
-<section class="card empty-state">
-    <h2>{{ t.admin_reports.soon }}</h2>
-    <p>{{ t.admin_reports.text }}</p>
+{# Overview: the current state, and then the numbers of the chosen dates. #}
+{% extends "admin_report_base.html" %}
+{% import "_report.html" as ui with context %}
+{% set tab = "overview" %}
+
+{% block report %}
+{% set r = t.admin_reports %}
+{% set n = numbers %}
+{% if n.held %}
+<section class="card">
+    <p class="report-headline">{{ r.overview_headline.format(occupancy=n.occupancy | round | int, active=n.active) if n.active else r.no_registrations }}</p>
 </section>
+<h2 class="report-subtitle">{{ r.period_title }}</h2>
+<div class="report-tiles">
+    {{ ui.tile(r.held, n.held) }}
+    {{ ui.tile(r.active_registrations, n.active) }}
+    {{ ui.tile(r.canceled, n.canceled, r.canceled_share.format(share=n.canceled_share | round | int)) }}
+    {{ ui.tile(r.occupancy, "%d%%" | format(n.occupancy | round | int), r.occupancy_note.format(active=n.active, places=n.places)) }}
+</div>
+{% else %}{{ ui.empty() }}{% endif %}
+
+<h2 class="report-subtitle">{{ r.income_title }}</h2>
+<div class="report-tiles">
+    {{ ui.tile(r.income_subscriptions, n.subscription_income | price) }}
+    {{ ui.tile(r.income_special, n.special_paid | price) }}
+    {{ ui.tile(r.total, n.income | price) }}
+</div>
+
+<h2 class="report-subtitle">{{ r.now_title }} <small>{{ r.now_note }}</small></h2>
+<div class="report-tiles">
+    {{ ui.tile(r.active, n.active_count) }}
+    {{ ui.tile(r.inactive, n.inactive_count) }}
+    {{ ui.tile(r.pending, pending_count) }}
+</div>
+<p class="muted">{{ r.overview_note }}</p>
 {% endblock %}

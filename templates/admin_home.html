@@ -28,17 +28,17 @@
     </a>
     <a class="card tile" href="{{ url_for('admin_trainees', tab='active') }}">
         <span>{{ h.active }}</span>
-        <strong>{{ active_count }}</strong>
-        <small>{{ h.inactive.format(count=inactive_count) }}</small>
+        <strong>{{ numbers.active_count }}</strong>
+        <small>{{ h.inactive.format(count=numbers.inactive_count) }}</small>
     </a>
-    <a class="card tile" href="{{ url_for('admin_reports') }}">
+    <a class="card tile" href="{{ url_for('admin_reports', **month_dates) }}">
         <span>{{ h.income }}</span>
-        <strong>{{ (subscription_income + special_income) | price }}</strong>
-        <small>{{ h.income_split.format(subscriptions=subscription_income | price, special=special_income | price) }}</small>
+        <strong>{{ numbers.income | price }}</strong>
+        <small>{{ h.income_split.format(subscriptions=numbers.subscription_income | price, special=numbers.special_paid | price) }}</small>
     </a>
-    <a class="card tile" href="{{ url_for('admin_schedule') }}">
+    <a class="card tile" href="{{ url_for('admin_reports', **month_dates) }}">
         <span>{{ h.occupancy }}</span>
-        <strong>{% if occupancy is none %}{{ h.no_data }}{% else %}{{ occupancy }}%{% endif %}</strong>
+        <strong>{% if numbers.held %}{{ numbers.occupancy | round | int }}%{% else %}{{ h.no_data }}{% endif %}</strong>
         <small>{{ h.occupancy_note }}</small>
     </a>
 </div>

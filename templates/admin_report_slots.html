@@ -1,0 +1,40 @@
+{# Report 1: a table of the fixed slots, with a bar inside each row (0 to 20). #}
+{% extends "admin_report_base.html" %}
+{% import "_report.html" as ui with context %}
+{% set tab = "slots" %}
+
+{% block report %}
+{% set r = t.admin_reports %}
+{% if rows %}
+{% set best = rows[0] %}
+<section class="card">
+    <p class="report-headline">{{ r.slots_headline.format(day=t.weekdays[best.day_of_week - 1], time=best.start_time | clock, average="%.1f" | format(best.average)) if best.active else r.no_registrations }}</p>
+</section>
+<section class="card">
+    {{ ui.type_legend() }}
+    <div class="table-scroll" tabindex="0" role="region" aria-label="{{ t.admin.scroll_label }}">
+    <table class="admin-table slots-table">
+        <thead><tr>
+            <th scope="col">{{ r.slot }}</th><th scope="col">{{ r.slot_type }}</th><th scope="col">{{ r.average }}</th>
+            <th scope="col">{{ r.held }}</th><th scope="col">{{ r.occupancy }}</th>
+        </tr></thead>
+        <tbody>
+            {% for row in rows %}
+            <tr>
+                <td>{{ r.slot_name.format(day=t.weekdays[row.day_of_week - 1], time=row.start_time | clock) }}</td>
+                <td>{{ r.regular if row.slot_type == "REGULAR" else r.special }}</td>
+                <td class="bar-cell"><div class="bar-line">
+                    <span class="bar-value">{{ "%.1f" | format(row.average) }}</span>
+                    <div class="bar-track"><div class="bar {{ 'chart-3' if row.slot_type == 'REGULAR' else 'chart-1' }}" style="width: {{ '%.1f' | format(row.width) }}%"></div></div>
+                </div></td>
+                <td>{{ row.held }}</td>
+                <td>{{ row.occupancy | round | int }}%</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+</section>
+<p class="muted">{{ r.slots_note }}</p>
+{% else %}{{ ui.empty() }}{% endif %}
+{% endblock %}

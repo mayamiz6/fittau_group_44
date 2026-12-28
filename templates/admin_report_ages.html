@@ -1,0 +1,61 @@
+{# Report 2: three columns (morning, noon, evening) for each age group, and a table. #}
+{% extends "admin_report_base.html" %}
+{% import "_report.html" as ui with context %}
+{% set tab = "ages" %}
+
+{% block report %}
+{% set r = t.admin_reports %}
+{% set colors = {"morning": 1, "noon": 2, "evening": 3} %}
+{% if held %}
+{# max gives the first group on a tie. #}
+{% set best = groups | max(attribute="registrations") %}
+<section class="card">
+    <p class="report-headline">{{ r.ages_headline.format(group=r.groups[groups.index(best)], count=best.registrations) if best.registrations else r.no_registrations }}</p>
+</section>
+<section class="card">
+    <h2>{{ r.ages_chart }}</h2>
+    {{ ui.legend([(1, r.parts_legend.morning), (2, r.parts_legend.noon), (3, r.parts_legend.evening)]) }}
+    <div class="age-columns">
+        {% for group in groups %}
+        <div>
+            <div class="age-bars">
+                {% for part, color in colors.items() %}
+                <div class="age-column">
+                    <span><span class="visually-hidden">{{ r.parts[part] }} </span>{{ group[part] }}</span>
+                    <div class="chart-{{ color }}" style="height: {{ '%.1f' | format(group.heights[part]) }}%"></div>
+                </div>
+                {% endfor %}
+            </div>
+            <p class="age-name">{{ r.groups[loop.index0] }}</p>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+<section class="card">
+    <div class="table-scroll" tabindex="0" role="region" aria-label="{{ t.admin.scroll_label }}">
+    <table class="admin-table">
+        <thead><tr>
+            <th scope="col">{{ r.age_group }}</th><th scope="col">{{ r.trainees }}</th><th scope="col">{{ r.registrations }}</th>
+            <th scope="col">{{ r.special_registrations }}</th><th scope="col">{{ r.parts.morning }}</th><th scope="col">{{ r.parts.noon }}</th>
+            <th scope="col">{{ r.parts.evening }}</th><th scope="col">{{ r.payments }}</th>
+        </tr></thead>
+        <tbody>
+            {% for group in groups %}
+            <tr>
+                <td>{{ r.groups[loop.index0] }}</td>
+                {% for name in ["trainees", "registrations", "special", "morning", "noon", "evening"] %}<td>{{ group[name] }}</td>{% endfor %}
+                <td>{{ group.paid | price }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+        <tfoot><tr>
+            <td>{{ r.total }}</td>
+            {% for name in ["trainees", "registrations", "special", "morning", "noon", "evening"] %}<td>{{ groups | sum(attribute=name) }}</td>{% endfor %}
+            <td>{{ groups | sum(attribute="paid") | price }}</td>
+        </tr></tfoot>
+    </table>
+    </div>
+</section>
+<p class="muted">{{ r.ages_note }}</p>
+{% else %}{{ ui.empty() }}{% endif %}
+{% endblock %}

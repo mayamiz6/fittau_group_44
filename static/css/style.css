@@ -29,6 +29,9 @@
     --band-soft: #E9C6CE;     /* full-width pink sections */
     --msg: #4A1B23;           /* toast background */
     --on-msg: #FFFFFF;
+    --chart-1: #D08A9B;       /* report charts: special, morning */
+    --chart-2: #A24A60;       /* noon */
+    --chart-3: #4A1B23;       /* regular, evening */
     color-scheme: light;
 }
 
@@ -50,6 +53,9 @@
     --band-soft: #2B2224;
     --msg: #F7EDE3;
     --on-msg: #2B1317;
+    --chart-1: #8F4F5E;       /* report charts: special, morning */
+    --chart-2: #C67F90;       /* noon */
+    --chart-3: #F3D5DB;       /* regular, evening */
     color-scheme: dark;
 }
 
@@ -71,6 +77,9 @@
     --band-soft: #7B2CB0;
     --msg: #E2B3FF;
     --on-msg: #2A0440;
+    --chart-1: #B06BEA;       /* report charts: special, morning */
+    --chart-2: #D3A8F5;       /* noon */
+    --chart-3: #FFFFFF;       /* regular, evening */
     color-scheme: dark;
 }
 
@@ -1966,6 +1975,78 @@ a.slot-card:hover { border-color: var(--primary); }
 
 .pages { display: flex; align-items: center; justify-content: center; gap: 16px; }
 
+/* Reports. The size of each bar is the only inline style on the site: Python calculates
+   the percent, and the template writes it as width or height. */
+.report-filter { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 16px; }
+
+.report-filter .field input { width: 170px; height: 44px; }
+
+.report-filter .field-error { flex-basis: 100%; margin: 0; }
+
+.shortcuts { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 14px; }
+
+.shortcuts [aria-current] { font-weight: 800; text-decoration-thickness: 3px; }
+
+.report-headline { margin: 0; color: var(--heading); font-size: 22px; font-weight: 700; line-height: 1.35; }
+
+.report-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px; }
+
+.admin-page .report-subtitle { margin: 8px 0 -8px; }
+
+.admin-page .report-subtitle small { color: var(--muted); font-size: 14px; font-weight: 500; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0 0 16px; padding: 0; font-size: 14px; list-style: none; }
+
+.legend li { display: flex; align-items: center; gap: 8px; }
+
+.legend-mark { width: 14px; height: 14px; border-radius: 4px; }
+
+.chart-1 { background: var(--chart-1); }
+.chart-2 { background: var(--chart-2); }
+.chart-3 { background: var(--chart-3); }
+
+/* Lying bars: 20px high. The parts of a stacked bar have a 2px gap. */
+.bar-line { display: flex; align-items: center; gap: 12px; }
+
+.bar-track { display: flex; flex: 1; gap: 2px; min-width: 0; }
+
+.bar { height: 20px; border-radius: 4px; }
+
+.bar-value { flex-shrink: 0; min-width: 36px; font-weight: 700; }
+
+.bar-cell { width: 45%; min-width: 190px; }
+
+.admin-table tfoot td { border-bottom: 0; border-top: 2px solid var(--border); font-weight: 700; }
+
+.trainer-bars { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+
+.trainer-bars li { display: grid; grid-template-columns: 170px minmax(0, 1fr) 210px; align-items: center; gap: 4px 16px; }
+
+.trainer-bars small, .admin-table td small { display: block; color: var(--muted); font-size: 13px; }
+
+.trainer-bars .bar-total small { display: inline; }
+
+/* Standing columns: three for each age group. The value stands on top of its column,
+   and the padding keeps room for it above the highest one. */
+.age-columns { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding-top: 26px; }
+
+.age-bars {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 2px;
+    height: 200px;
+    border-bottom: 1.5px solid var(--border);
+}
+
+.age-column { display: flex; flex-direction: column; justify-content: flex-end; width: 24px; height: 100%; }
+
+.age-column span { flex-shrink: 0; font-size: 12px; font-weight: 700; line-height: 18px; text-align: center; }
+
+.age-column div { flex-shrink: 0; border-radius: 4px 4px 0 0; }
+
+.age-name { margin: 6px 0 0; font-size: 14px; font-weight: 700; text-align: center; }
+
 /* Same width as the bottom bar of the other pages: the side menu closes. */
 @media (max-width: 1160px) {
     .admin-frame { display: block; min-height: 0; }
@@ -2004,6 +2085,22 @@ a.slot-card:hover { border-color: var(--primary); }
     .tile { padding: 16px; }
     .tile strong { font-size: 26px; }
     .admin-table td { white-space: nowrap; }
+    .report-filter { gap: 12px; }
+    .report-filter .field { flex: 1 1 130px; }
+    .report-filter .field input { width: 100%; padding-inline: 10px; }
+    .report-filter .btn { width: 100%; }
+    .report-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .report-headline { font-size: 19px; }
+    .trainer-bars li { grid-template-columns: minmax(0, 1fr); }
+    /* The whole bar fits beside the slot, without scrolling. */
+    .slots-table th, .slots-table td { padding-inline: 5px; }
+    .slots-table th { white-space: normal; }
+    .slots-table .bar-cell { min-width: 126px; }
+    .slots-table .bar-line { gap: 6px; }
+    .slots-table .bar-value { min-width: 30px; }
+    .age-column { width: 18px; }
+    .age-column span { font-size: 11px; }
+    .age-name { font-size: 12px; }
     /* Two tabs in a row, so the words do not break. */
     .admin-page .tabs { width: 100%; }
     .admin-page .tab { flex: 1 1 40%; white-space: nowrap; }

@@ -1,0 +1,52 @@
+{# Report 3: a stacked bar of regular and special workouts for each trainer, and a table. #}
+{% extends "admin_report_base.html" %}
+{% import "_report.html" as ui with context %}
+{% set tab = "trainers" %}
+
+{% block report %}
+{% set r = t.admin_reports %}
+{% if rows %}
+<section class="card">
+    <p class="report-headline">{{ r.trainers_headline.format(name=rows[0].full_name, count=rows[0].total, total=rows | sum(attribute="total")) }}</p>
+</section>
+<section class="card">
+    <h2>{{ r.trainers_chart }}</h2>
+    {{ ui.type_legend() }}
+    <ul class="trainer-bars">
+        {% for row in rows %}
+        <li>
+            <strong>{{ row.full_name }}</strong>
+            <div class="bar-track">
+                {% if row.regular %}<div class="bar chart-3" style="width: {{ '%.1f' | format(row.regular_width) }}%"></div>{% endif %}
+                {% if row.special %}<div class="bar chart-1" style="width: {{ '%.1f' | format(row.special_width) }}%"></div>{% endif %}
+            </div>
+            <span class="bar-total"><strong>{{ row.total }}</strong> <small>{{ r.parts_count.format(regular=row.regular, special=row.special) }}</small></span>
+        </li>
+        {% endfor %}
+    </ul>
+</section>
+<section class="card">
+    <div class="table-scroll" tabindex="0" role="region" aria-label="{{ t.admin.scroll_label }}">
+    <table class="admin-table">
+        <thead><tr>
+            <th scope="col">{{ r.trainer }}</th><th scope="col">{{ r.regular_held }}</th><th scope="col">{{ r.regular_active }}</th>
+            <th scope="col">{{ r.special_held }}</th><th scope="col">{{ r.special_active }}</th><th scope="col">{{ r.held }}</th>
+        </tr></thead>
+        <tbody>
+            {% for row in rows %}
+            <tr>
+                <td>{{ row.full_name }}{% if row.removal_date %}<small>{{ t.admin_workout.removed.format(date=row.removal_date | full_date) }}</small>{% endif %}</td>
+                {% for name in ["regular", "regular_active", "special", "special_active", "total"] %}<td>{{ row[name] }}</td>{% endfor %}
+            </tr>
+            {% endfor %}
+        </tbody>
+        <tfoot><tr>
+            <td>{{ r.total }}</td>
+            {% for name in ["regular", "regular_active", "special", "special_active", "total"] %}<td>{{ rows | sum(attribute=name) }}</td>{% endfor %}
+        </tr></tfoot>
+    </table>
+    </div>
+</section>
+<p class="muted">{{ r.trainers_note }}</p>
+{% else %}{{ ui.empty() }}{% endif %}
+{% endblock %}

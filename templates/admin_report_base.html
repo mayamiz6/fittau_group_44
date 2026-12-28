@@ -1,0 +1,46 @@
+{#
+  Frame of the four reports: tabs that keep the dates, and the date filter.
+  Pages set "tab" and fill the "report" block. With an error in the dates there is no report.
+#}
+{% extends "admin_base.html" %}
+{% from "_icons.html" import icon %}
+
+{% block title %}{{ t.admin_reports.page_title }}{% endblock %}
+
+{% block admin_content %}
+{% set r = t.admin_reports %}
+{% set endpoints = {"overview": "admin_reports", "slots": "admin_report_slots", "ages": "admin_report_ages", "trainers": "admin_report_trainers"} %}
+{% set dates = {"from": period.first.isoformat(), "to": period.last.isoformat()} %}
+<h1>{{ r.title }}</h1>
+<nav class="tabs" aria-label="{{ r.title }}">
+    {% for name, endpoint in endpoints.items() %}
+    <a class="tab" href="{{ url_for(endpoint, **dates) }}"{% if tab == name %} aria-current="page"{% endif %}>{{ r.tabs[name] }}</a>
+    {% endfor %}
+</nav>
+
+<section class="card" aria-label="{{ r.filter_label }}">
+    <form class="report-filter" method="get" action="{{ url_for(endpoints[tab]) }}">
+        {# After an error, the fields keep what was sent. #}
+        <div class="field{% if period.error %} field-invalid{% endif %}">
+            <label for="from">{{ r.from_date }}</label>
+            <input id="from" name="from" type="date" max="{{ period.today.isoformat() }}" required
+                   value="{{ request.args.get('from', '') if period.error else dates['from'] }}">
+        </div>
+        <div class="field{% if period.error %} field-invalid{% endif %}">
+            <label for="to">{{ r.to_date }}</label>
+            <input id="to" name="to" type="date" max="{{ period.today.isoformat() }}" required
+                   value="{{ request.args.get('to', '') if period.error else dates['to'] }}">
+        </div>
+        <button type="submit" class="btn btn-primary">{{ r.show }}</button>
+        {% if period.error %}<p class="field-error" role="alert">{{ icon("alert") }}<span>{{ period.error }}</span></p>{% endif %}
+    </form>
+    <div class="shortcuts">
+        {% for name, days in period.shortcuts.items() %}
+        <a class="plain-link" href="{{ url_for(endpoints[tab], **{'from': days[0].isoformat(), 'to': days[1].isoformat()}) }}"
+           {%- if not period.error and days == (period.first, period.last) %} aria-current="true"{% endif %}>{{ r.shortcuts[name] }}</a>
+        {% endfor %}
+    </div>
+</section>
+
+{% if not period.error %}{% block report scoped %}{% endblock %}{% endif %}
+{% endblock %}
