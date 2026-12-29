@@ -1,84 +1,64 @@
-<div dir="rtl">
+# FITTAU
 
-# אתר הסטודיו FITTAU
+A project by group 44. FITTAU is a Hebrew website for running a fitness studio: trainees buy a subscription and register for workouts, while the studio's admins manage the schedule, trainers and prices, and view reports.
 
-פרויקט של קבוצה 44. זהו אתר בעברית לניהול סטודיו כושר: מתאמנים רוכשים מנוי ונרשמים לאימונים, והנהלת הסטודיו מנהלת את לוח האימונים, הצוות והמחירים וצופה בדוחות.
+**Live site:** will be added after deployment
 
-**קישור לאתר:** יתווסף אחרי ההעלאה לאוויר
+## Features
 
-## מה יש באתר
+- **Visitors:** a home page with workout types, prices and FAQ, plus registration and login. A new account waits for an admin's approval.
+- **Trainees:** personal page, health declaration, buying and extending a subscription, workout schedule with filters, registering for workouts and canceling a registration.
+- **Admins:** approving new trainees, viewing trainee details, scheduling workouts, replacing a workout's trainer or type, and managing trainers and their certifications, special workout types and subscription prices.
+- **Admin reports:** overview, occupancy by time slot, age groups and trainer activity, filtered by date.
 
-- **מבקרים:** עמוד הבית עם סוגי האימונים, המחירים והשאלות הנפוצות, הרשמה והתחברות. אחרי ההרשמה החשבון ממתין לאישור מנהל.
-- **מתאמנים:** דף אישי, הצהרת בריאות, רכישה והארכה של מנוי, לוח אימונים עם סינון, הרשמה לאימונים וביטול הרשמה.
-- **מנהלים:** אישור מתאמנים חדשים, צפייה בפרטי המתאמנים, קביעת אימונים, החלפת מאמן או סוג אימון, וניהול של מאמנים והסמכות, סוגי אימונים מיוחדים ומחירי מסלולים.
-- **דוחות למנהלים:** סקירה כללית, תפוסה לפי מועד, קבוצות גיל ופעילות מאמנים, עם סינון לפי תאריכים.
+The site works on desktop and phone, and has three display modes: light, dark and Eran.
 
-האתר מותאם למחשב ולטלפון, ויש בו שלוש תצוגות: בהיר, כהה וערן.
+## Technologies
 
-## טכנולוגיות
+- **Server:** Python, Flask and Flask-Session
+- **Database:** MySQL
+- **Client:** HTML and CSS, no JavaScript
 
-- **צד שרת:** Python, Flask ו-Flask-Session
-- **מסד נתונים:** MySQL
-- **צד לקוח:** HTML ו-CSS, בלי JavaScript
+## Running locally
 
-## הרצה מקומית
+You need Python 3 and a running MySQL server. Run the commands from the project folder.
 
-צריך Python 3 ושרת MySQL פעיל. את הפקודות מריצים מתיקיית הפרויקט.
+1. Install the requirements:
 
-**1. התקנת הספריות**
+   ```
+   pip install -r requirements.txt
+   ```
 
-<div dir="ltr">
+2. Create the database: use the project's SQL file to create the tables and data on your MySQL server. The file is not included in this repository.
 
-```
-pip install -r requirements.txt
-```
+3. Copy `.env.example` to a new file named `.env`, and fill in these variables:
 
-</div>
+   ```
+   DB_HOST
+   DB_PORT
+   DB_USER
+   DB_PASSWORD
+   DB_NAME
+   ```
 
-**2. יצירת מסד הנתונים**
+4. Start the site:
 
-יוצרים את הטבלאות והנתונים בשרת MySQL בעזרת קובץ ה-SQL של הפרויקט. הקובץ אינו נמצא במאגר הזה.
+   ```
+   python main.py
+   ```
 
-**3. יצירת קובץ הגדרות**
+The site opens at <http://127.0.0.1:5000>.
 
-מעתיקים את `.env.example` לקובץ חדש בשם `.env`, וממלאים בו ערכים למשתנים האלה:
+## File structure
 
-<div dir="ltr">
-
-```
-DB_HOST
-DB_PORT
-DB_USER
-DB_PASSWORD
-DB_NAME
-```
-
-</div>
-
-**4. הפעלת האתר**
-
-<div dir="ltr">
-
-```
-python main.py
-```
-
-</div>
-
-האתר נפתח בכתובת <http://127.0.0.1:5000>.
-
-## מבנה הקבצים
-
-| קובץ או תיקייה | תפקיד |
+| File or folder | Purpose |
 | --- | --- |
-| `main.py` | הפעלת האתר, הנתיבים, בדיקות הקלט וההרשאות |
-| `db.py` | החיבור למסד הנתונים וכל שאילתות ה-SQL |
-| `rules.py` | כללי הסטודיו והחישובים: מנויים, מכסות, עלויות ודוחות |
-| `texts/he.py` | הטקסטים של האתר בעברית |
-| `templates/` | תבניות ה-HTML של העמודים |
-| `static/` | קובץ העיצוב `css/style.css` והלוגו |
-| `requirements.txt` | הספריות שצריך להתקין |
-| `.env.example` | דוגמה לקובץ ההגדרות |
-| `fittau-design-spec.md` | אפיון העיצוב והעמודים |
-
-</div>
+| `main.py` | Starts the site; routes, input checks and permissions |
+| `db.py` | Database connection and all SQL queries |
+| `rules.py` | Studio rules and calculations: subscriptions, quotas, costs and reports |
+| `texts/he.py` | The site's Hebrew texts |
+| `templates/` | HTML page templates |
+| `static/` | The stylesheet, `css/style.css`, and the logo |
+| `requirements.txt` | Python packages to install |
+| `.env.example` | Example settings file |
+| `fittau-design-spec.md` | Design and page specification (in Hebrew) |
